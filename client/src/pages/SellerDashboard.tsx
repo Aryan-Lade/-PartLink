@@ -1,0 +1,103 @@
+import React from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { apiFetch } from '../lib/api';
+import { useUiStore } from '../store/ui';
+import { HardCard } from '../components/brand/HardCard';
+import { MonoLabel } from '../components/brand/MonoLabel';
+import { PillButton } from '../components/brand/PillButton';
+import { StatChip } from '../components/brand/StatChip';
+import { Sticker } from '../components/brand/Sticker';
+
+interface SellerOffer {
+  id: string;
+  requestId: string;
+  distanceKm: number;
+  etaMinutes: number;
+  status: string;
+  request: {
+    buyerFactory: string;
+    buyerArea: string;
+    partText: string;
+    qty: number;
+    urgency: string;
+  };
+}
+
+export function SellerDashboard() {
+  const { activeSellerId } = useUiStore();
+  const qc = useQueryClient();
+
+  const { data: offers = [] } = useQuery({
+    queryKey: ['seller-offers', activeSellerId],
+    queryFn: () => apiFetch<SellerOffer[]>(`/sellers/${activeSellerId}/offers`),
+    refetchInterval: 4000,
+  });
+
+  const respond = async (offerId: string, response: 'ACCEPT' | 'DECLINE' | 'CALL_ME') => {
+    try {
+      await apiFetch(`/offers/${offerId}/respond`, {
+        method: 'POST',
+        body: JSON.stringify({ response }),
+      });
+      toast.success(`Offer ${response.toLowerCase()}ed`);
+      qc.invalidateQueries({ queryKey: ['seller-offers', activeSellerId] });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
+  return (
+    <div className="space-y-6 pb-10">
+      <div>
+        <Sticker>SELLER DESK</Sticker>
+        <h1 className="font-display font-extrabold text-3xl md:text-5xl mt-3">
+          Incoming Part Requests
+        </h1>
+      </div>
+
+      {offers.length === 0 ? (
+        <HardCard tone="lavender">
+          <MonoLabel>ALL CAUGHT UP</MonoLabel>
+          <p className="text-sm text-ink-soft mt-2">
+            No pending alerts for this seller right now. New LINE DOWN requests will appear here live.
+          </p>
+        </HardCard>
+      ) : (
+        <div className="space-y-4">
+          {offers.map((o) => (
+            <HardCard key={o.id} tone={o.request.urgency === 'LINE_DOWN' ? 'pink' : 'surface'}>
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <StatChip live>{o.request.urgency}</StatChip>
+                  <h3 className="font-display font-bold text-2xl mt-2">
+                    {o.request.qty}x {o.request.partText}
+                  </h3>
+                  <p className="text-sm text-ink-soft mt-1">
+                    {o.request.buyerFactory} · {o.request.buyerArea} · {o.distanceKm} km away
+                  </p>
+                </div>
+
+                {o.status === 'ALERTED' ? (
+                  <div className="flex flex-wrap gap-2">
+                    <PillButton variant="primary" onClick={() => respond(o.id, 'ACCEPT')}>
+                      Accept
+                    </PillButton>
+                    <PillButton variant="secondary" onClick={() => respond(o.id, 'CALL_ME')}>
+                      Call me
+                    </PillButton>
+                    <PillButton variant="secondary" onClick={() => respond(o.id, 'DECLINE')}>
+                      Don&apos;t have it
+                    </PillButton>
+                  </div>
+                ) : (
+                  <StatChip checked>{o.status}</StatChip>
+                )}
+              </div>
+            </HardCard>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
