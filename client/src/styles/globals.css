@@ -1,0 +1,61 @@
+@import './theme.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: Inter, 'Noto Sans Devanagari', sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: 'Bricolage Grotesque', 'Noto Sans Devanagari', sans-serif;
+    letter-spacing: -0.045em;
+    line-height: 0.94;
+  }
+}
+
+.hard-card {
+  background: var(--tone, var(--surface));
+  border-radius: 28px;
+  padding: 24px 28px;
+  box-shadow: 8px 8px 0 0 var(--cobalt);
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.18s;
+}
+
+.hard-card:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 10px 10px 0 0 var(--cobalt);
+}
+
+.hard-card:active {
+  transform: translate(4px, 4px);
+  box-shadow: 4px 4px 0 0 var(--cobalt);
+}
+
+.hard-card-hero {
+  border-radius: 36px;
+  box-shadow: 14px 14px 0 0 var(--cobalt);
+}
+
+.hard-card-sm {
+  border-radius: 20px;
+  padding: 16px 20px;
+  box-shadow: 6px 6px 0 0 var(--cobalt);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hard-card,
+  * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
