@@ -125,13 +125,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             {sidebarCollapsed ? (
               <span
                 className="mt-3 h-2 w-2 rounded-full bg-success"
-                title="Live · 25 sellers online"
-                aria-label="Live · 25 sellers online"
+                title="Live · 23 sellers online"
+                aria-label="Live · 23 sellers online"
               />
             ) : (
               <div className="mt-3 inline-flex items-center gap-2 text-xs font-medium text-ink-soft whitespace-nowrap">
                 <span className="h-2 w-2 rounded-full bg-success shrink-0" />
-                <span>Live · 25 sellers online</span>
+                <span>Live · 23 sellers online</span>
               </div>
             )}
           </div>

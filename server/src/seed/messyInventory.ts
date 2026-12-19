@@ -102,13 +102,13 @@ export async function seedMessyInventory(sellers: Seller[], catalog: PartCatalog
     'SEED',
   );
 
-  // 2. Generate 300+ messy rows across all sellers
+  // 2. Generate 450-550 messy rows across all sellers
   const topCatalog = catalog.slice(0, 45);
   for (const seller of sellers) {
-    const rowCount = 12 + Math.floor(rng() * 8);
+    const rowCount = 20 + Math.floor(rng() * 8);
     const rows: RawInventoryRow[] = [];
     for (let i = 0; i < rowCount; i++) {
-      const cat = i < 4 ? pick(topCatalog) : pick(catalog);
+      const cat = i < 6 ? pick(topCatalog) : pick(catalog);
       const baseQty = 2 + Math.floor(rng() * 25);
       const isIdle = rng() < 0.2;
       const verifiedDays = Math.floor(rng() * 25);

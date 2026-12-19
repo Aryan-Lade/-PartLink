@@ -7,6 +7,19 @@ import { PillButton } from '../components/brand/PillButton';
 import { ScriptNote } from '../components/brand/ScriptNote';
 import { Sticker } from '../components/brand/Sticker';
 
+const EXAMPLE_PARTS = [
+  { label: '6205-2RS Ball Bearing', partText: '6205-2RS ball bearing', partNo: '6205-2RS', brand: 'SKF' },
+  { label: '6203-2RS Bearing', partText: 'Deep groove ball bearing 17x40x12', partNo: '6203-2RS', brand: 'SKF' },
+  { label: 'UCP205 Pillow Block', partText: 'Pillow block bearing unit 25mm', partNo: 'UCP205', brand: 'SKF' },
+  { label: 'B-52 V-Belt', partText: 'Classical V-Belt B-52', partNo: 'B-52', brand: 'FENNER' },
+  { label: 'M12 Proximity Sensor', partText: 'Inductive proximity sensor M12 PNP NO', partNo: 'PR12-4DP', brand: 'AUTONICS' },
+  { label: '5/2 Solenoid Valve 24V', partText: 'Pneumatic solenoid valve 5/2 way 24V DC', partNo: '4V210-08-24V', brand: 'JANATICS' },
+  { label: 'LC1D09P7 Contactor', partText: 'AC Contactor 9A 230V coil', partNo: 'LC1D09P7', brand: 'SCHNEIDER' },
+  { label: 'Oil Seal 25x52x7', partText: 'Nitrile oil seal 25x52x7', partNo: 'OS-25-52-7', brand: 'SKF' },
+  { label: 'VFD Drive 1.5kW', partText: 'VFD AC Drive 1.5kW 3-phase 415V', partNo: 'VFD015EL43A', brand: 'DELTA' },
+  { label: 'L095 Coupling Spider', partText: 'Lovejoy jaw coupling spider L095', partNo: 'L095-SPIDER', brand: 'FENNER' },
+];
+
 export function NewRequest() {
   const navigate = useNavigate();
   const [partText, setPartText] = useState('6205-2RS ball bearing');
@@ -51,6 +64,33 @@ export function NewRequest() {
       </div>
 
       <HardCard tone="lavender" noHover>
+        <div className="mb-5 pb-4 border-b border-ink/15">
+          <MonoLabel className="mb-2">NEW HERE? TRY AN EXAMPLE PART</MonoLabel>
+          <div className="flex flex-wrap gap-2">
+            {EXAMPLE_PARTS.map((ex) => {
+              const active = partNo === ex.partNo;
+              return (
+                <button
+                  key={ex.partNo}
+                  type="button"
+                  onClick={() => {
+                    setPartText(ex.partText);
+                    setPartNo(ex.partNo);
+                    setBrand(ex.brand);
+                  }}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
+                    active
+                      ? 'bg-orchid text-on-accent border-orchid'
+                      : 'bg-surface text-ink border-ink/20 hover:border-indigo hover:text-indigo'
+                  }`}
+                >
+                  {ex.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div className="md:col-span-2">
             <MonoLabel className="mb-2">PART NAME OR DESCRIPTION</MonoLabel>
