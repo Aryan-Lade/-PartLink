@@ -555,10 +555,96 @@ export async function handleLocalDemoApi<T>(path: string, init?: RequestInit): P
     return demoOffers as T;
   }
 
+  if (path === '/requests' && method === 'POST') {
+    const id = `demo-req-${Date.now()}`;
+    const offerId = `demo-offer-${Date.now()}`;
+    const createdAt = new Date().toISOString();
+    const newReq: PartRequestDTO = {
+      id,
+      buyerName: body.buyerName || 'Rajesh Sharma',
+      buyerFactory: body.buyerFactory || 'Sharma Auto Components',
+      buyerPhone: body.buyerPhone || '9823011001',
+      buyerArea: body.buyerArea || 'HINGNA',
+      buyerLat: Number(body.buyerLat || 21.099),
+      buyerLng: Number(body.buyerLng || 78.981),
+      partText: body.partText || '6205-2RS ball bearing',
+      partNo: body.partNo || '6205-2RS',
+      brand: body.brand || 'SKF',
+      qty: Number(body.qty || 2),
+      urgency: body.urgency || 'LINE_DOWN',
+      downtimeCostPerHour: Number(body.downtimeCostPerHour || 7800),
+      status: 'BROADCAST',
+      chosenOfferId: null,
+      createdAt,
+      offers: [
+        {
+          id: offerId,
+          requestId: id,
+          sellerId: 'seller-butibori-factory',
+          sellerName: 'Butibori Precision Gears',
+          sellerType: 'FACTORY',
+          sellerArea: 'BUTIBORI',
+          sellerPhone: '+91 98230 11004',
+          partName: 'SKF Deep Groove Ball Bearing 6205-2RS',
+          rawPartNo: '6205-2RS',
+          priceEstimate: 340,
+          rank: 1,
+          score: 96,
+          scoreBreakdown: { match: 1, speed: 0.9, trust: 0.88, fresh: 1, price: 0.95 },
+          distanceKm: 16.4,
+          etaMinutes: 48,
+          status: 'ALERTED',
+          wave: 1,
+        },
+      ],
+      events: [
+        { id: `ev-${Date.now()}-1`, type: 'REQUEST_CREATED', at: createdAt },
+        { id: `ev-${Date.now()}-2`, type: 'BROADCAST_SENT', at: createdAt },
+      ],
+      delivery: null,
+    };
+    demoRequests = [newReq, ...demoRequests];
+    demoOffers = [
+      {
+        id: offerId,
+        requestId: id,
+        sellerId: 'seller-butibori-factory',
+        distanceKm: 16.4,
+        etaMinutes: 48,
+        status: 'ALERTED',
+        request: {
+          buyerFactory: newReq.buyerFactory,
+          buyerArea: newReq.buyerArea,
+          partText: newReq.partText,
+          qty: newReq.qty,
+          urgency: newReq.urgency,
+        },
+      },
+      ...demoOffers,
+    ];
+    return newReq as T;
+  }
+
   if (path.startsWith('/offers/') && path.endsWith('/respond') && method === 'POST') {
     const offerId = path.split('/')[2];
     const nextStatus = body.response === 'ACCEPT' ? 'ACCEPTED' : body.response === 'DECLINE' ? 'DECLINED' : 'CALL_REQUESTED';
     demoOffers = demoOffers.map((o) => (o.id === offerId ? { ...o, status: nextStatus } : o));
+    if (nextStatus === 'ACCEPTED') {
+      const targetOffer = demoOffers.find((o) => o.id === offerId);
+      if (targetOffer) {
+        demoRequests = demoRequests.map((r) =>
+          r.id === targetOffer.requestId
+            ? {
+                ...r,
+                status: 'CONFIRMED',
+                chosenOfferId: offerId,
+                confirmedAt: new Date().toISOString(),
+                offers: r.offers.map((of) => (of.id === offerId ? { ...of, status: 'ACCEPTED' } : of)),
+              }
+            : r,
+        );
+      }
+    }
     return { ok: true, status: nextStatus } as T;
   }
 

@@ -30,6 +30,7 @@ import { useAuthStore } from '../../store/auth';
 import { HardCard } from '../brand/HardCard';
 import { NightAtmosphere } from '../brand/NightAtmosphere';
 import { PillButton } from '../brand/PillButton';
+import { DemoPlayer } from '../demo/DemoPlayer';
 
 const NAV_ITEMS = [
   { to: '/', key: 'nav.overview', icon: Home },
@@ -311,6 +312,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Desktop Help Bubble */}
+      <DemoPlayer />
       {!demoRunning && (
         <div className="hidden lg:block fixed bottom-6 right-6 z-40">
           {helpOpen && (
