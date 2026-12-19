@@ -7,11 +7,13 @@ interface UiState {
   activeSellerId: string;
   activeRequestId: string | null;
   demoRunning: boolean;
+  sidebarCollapsed: boolean;
   toggleTheme: () => void;
   setLang: (lang: 'en' | 'hi') => void;
   setActiveSellerId: (id: string) => void;
   setActiveRequestId: (id: string | null) => void;
   setDemoRunning: (running: boolean) => void;
+  toggleSidebar: () => void;
 }
 
 export const useUiStore = create<UiState>((set) => ({
@@ -20,6 +22,8 @@ export const useUiStore = create<UiState>((set) => ({
   activeSellerId: 'seller-butibori-factory',
   activeRequestId: null,
   demoRunning: false,
+  sidebarCollapsed:
+    typeof window !== 'undefined' && localStorage.getItem('partlink.sidebarCollapsed') === 'true',
   toggleTheme: () =>
     set((s) => {
       const next = s.theme === 'light' ? 'dark' : 'light';
@@ -33,4 +37,12 @@ export const useUiStore = create<UiState>((set) => ({
   setActiveSellerId: (activeSellerId) => set({ activeSellerId }),
   setActiveRequestId: (activeRequestId) => set({ activeRequestId }),
   setDemoRunning: (demoRunning) => set({ demoRunning }),
+  toggleSidebar: () =>
+    set((s) => {
+      const next = !s.sidebarCollapsed;
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('partlink.sidebarCollapsed', String(next));
+      }
+      return { sidebarCollapsed: next };
+    }),
 }));

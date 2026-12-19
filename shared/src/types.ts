@@ -185,3 +185,18 @@ export interface ImpactSummaryDTO {
     localSupplyCount: number;
   }[];
 }
+
+export interface UserDTO {
+  id: string;
+  name: string;
+  email: string;
+  company?: string | null;
+  role: 'BUYER' | 'SELLER';
+  sellerId?: string | null;
+  createdAt: string;
+}
+
+export interface AuthResponseDTO {
+  token: string;
+  user: UserDTO;
+}
