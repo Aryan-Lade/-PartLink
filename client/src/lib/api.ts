@@ -1,3 +1,5 @@
+import { handleLocalDemoApi } from './localDemoApi';
+
 const BASE = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || '/api';
 
 export class ApiError extends Error {
@@ -16,17 +18,28 @@ export function getAuthToken(): string | null {
 
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const token = getAuthToken();
-  const res = await fetch(`${BASE}${path}`, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(init?.headers ?? {}),
-    },
-    ...init,
-  });
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({ error: res.statusText }));
-    throw new ApiError(err.error?.message || err.error || `Request failed: ${res.status}`, res.status);
+  try {
+    const res = await fetch(`${BASE}${path}`, {
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...(init?.headers ?? {}),
+      },
+      ...init,
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: res.statusText }));
+      const status = res.status;
+      if (!path.startsWith('/auth') && (status === 404 || status === 502 || status === 503)) {
+        return handleLocalDemoApi<T>(path, init);
+      }
+      throw new ApiError(err.error?.message || err.error || `Request failed: ${status}`, status);
+    }
+    return res.json();
+  } catch (err) {
+    if (!path.startsWith('/auth') && err instanceof TypeError) {
+      return handleLocalDemoApi<T>(path, init);
+    }
+    throw err;
   }
-  return res.json();
 }

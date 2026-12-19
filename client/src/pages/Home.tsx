@@ -64,7 +64,7 @@ export function Home() {
           <MonoLabel className="mt-1">SELLERS ONLINE</MonoLabel>
         </HardCard>
         <HardCard tone="pink" size="sm">
-          <div className="font-display font-extrabold text-3xl md:text-4xl tabular-nums">331</div>
+          <div className="font-display font-extrabold text-3xl md:text-4xl tabular-nums">493</div>
           <MonoLabel className="mt-1">PARTS LISTED</MonoLabel>
         </HardCard>
         <HardCard tone="periwinkle" size="sm">

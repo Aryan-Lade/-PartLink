@@ -9,9 +9,13 @@ import {
   Compass,
   ExternalLink,
   Home,
+  LogIn,
+  LogOut,
   MessageCircle,
   Moon,
   Package,
+  PanelLeftClose,
+  PanelLeftOpen,
   Play,
   Search,
   Store,
@@ -19,8 +23,10 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '../../lib/utils';
 import { useUiStore } from '../../store/ui';
+import { useAuthStore } from '../../store/auth';
 import { HardCard } from '../brand/HardCard';
 import { NightAtmosphere } from '../brand/NightAtmosphere';
 import { PillButton } from '../brand/PillButton';
@@ -44,45 +50,98 @@ const PERSONAS = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
-  const { theme, toggleTheme, lang, setLang, activeSellerId, setActiveSellerId, demoRunning, setDemoRunning } =
-    useUiStore();
+  const {
+    theme,
+    toggleTheme,
+    lang,
+    setLang,
+    activeSellerId,
+    setActiveSellerId,
+    demoRunning,
+    setDemoRunning,
+    sidebarCollapsed,
+    toggleSidebar,
+  } = useUiStore();
+  const { user, logout } = useAuthStore();
   const [bannerOpen, setBannerOpen] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
   const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    toast.success('Signed out');
+    navigate('/login');
+  };
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col lg:flex-row">
       <NightAtmosphere />
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:flex lg:w-[320px] lg:shrink-0 lg:flex-col bg-surface border-r border-line p-6 justify-between sticky top-0 h-screen">
+      <aside
+        className={cn(
+          'hidden lg:flex lg:shrink-0 lg:flex-col bg-surface border-r border-line justify-between sticky top-0 h-screen transition-[width,padding] duration-200 ease-in-out overflow-hidden',
+          sidebarCollapsed ? 'lg:w-[84px] p-4' : 'lg:w-[320px] p-6',
+        )}
+      >
         <div>
-          <button
-            onClick={() => navigate('/scale')}
-            className="text-xs font-medium text-muted hover:text-ink transition-colors mb-5 inline-flex items-center gap-1"
-          >
-            ← All Clusters
-          </button>
+          {/* Top-left minimize / expand control */}
+          <div className={cn('flex items-center mb-5', sidebarCollapsed ? 'justify-center' : 'justify-start gap-3')}>
+            <button
+              type="button"
+              onClick={toggleSidebar}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Minimize sidebar'}
+              aria-expanded={!sidebarCollapsed}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Minimize sidebar'}
+              className="h-9 w-9 shrink-0 rounded-xl border border-line bg-surface hover:bg-sand text-ink-soft hover:text-ink flex items-center justify-center transition-colors"
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="h-4 w-4" strokeWidth={1.75} />
+              ) : (
+                <PanelLeftClose className="h-4 w-4" strokeWidth={1.75} />
+              )}
+            </button>
+            {!sidebarCollapsed && (
+              <button
+                onClick={() => navigate('/scale')}
+                className="text-xs font-medium text-muted hover:text-ink transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+              >
+                ← All Clusters
+              </button>
+            )}
+          </div>
 
-          <div className="mb-6">
-            <div className="flex items-center gap-2.5">
-              <div className="h-9 w-9 rounded-xl bg-cta-bg text-cta-fg flex items-center justify-center font-display font-extrabold text-lg">
+          <div className={cn('mb-6', sidebarCollapsed && 'flex flex-col items-center')}>
+            <div className="flex items-center gap-2.5" title={sidebarCollapsed ? 'PartLink · MIDC Hingna Pilot' : undefined}>
+              <div className="h-9 w-9 shrink-0 rounded-xl bg-cta-bg text-cta-fg flex items-center justify-center font-display font-extrabold text-lg">
                 P
               </div>
-              <div>
-                <div className="font-display font-extrabold text-lg leading-tight">PartLink</div>
-                <div className="text-xs text-ink-soft">MIDC Hingna Pilot</div>
+              {!sidebarCollapsed && (
+                <div className="min-w-0">
+                  <div className="font-display font-extrabold text-lg leading-tight truncate">PartLink</div>
+                  <div className="text-xs text-ink-soft truncate">MIDC Hingna Pilot</div>
+                </div>
+              )}
+            </div>
+            {sidebarCollapsed ? (
+              <span
+                className="mt-3 h-2 w-2 rounded-full bg-success"
+                title="Live · 23 sellers online"
+                aria-label="Live · 23 sellers online"
+              />
+            ) : (
+              <div className="mt-3 inline-flex items-center gap-2 text-xs font-medium text-ink-soft whitespace-nowrap">
+                <span className="h-2 w-2 rounded-full bg-success shrink-0" />
+                <span>Live · 23 sellers online</span>
               </div>
-            </div>
-            <div className="mt-3 inline-flex items-center gap-2 text-xs font-medium text-ink-soft">
-              <span className="h-2 w-2 rounded-full bg-success" />
-              <span>Live · 25 sellers online</span>
-            </div>
+            )}
           </div>
 
           <div className="border-t border-line pt-5">
-            <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-muted mb-3 px-3">
-              WORKSPACE
-            </span>
+            {!sidebarCollapsed && (
+              <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-muted mb-3 px-3">
+                WORKSPACE
+              </span>
+            )}
             <nav className="space-y-1">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
@@ -91,35 +150,50 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                     key={item.to}
                     to={item.to}
                     end={item.to === '/'}
+                    title={sidebarCollapsed ? t(item.key) : undefined}
                     className={({ isActive }) =>
                       cn(
-                        'flex items-center justify-between h-11 px-4 rounded-full text-sm font-semibold transition-colors',
+                        'flex items-center h-11 rounded-full text-sm font-semibold transition-colors',
+                        sidebarCollapsed ? 'w-11 mx-auto justify-center px-0' : 'justify-between px-4',
                         isActive
                           ? 'bg-orchid text-on-accent'
                           : 'text-ink-soft hover:bg-sand hover:text-ink',
                       )
                     }
                   >
-                    {({ isActive }) => (
-                      <>
-                        <span className="flex items-center gap-3">
-                          <Icon className="h-4 w-4" strokeWidth={1.75} />
-                          {t(item.key)}
-                        </span>
-                        {isActive && <ChevronRight className="h-4 w-4" strokeWidth={1.75} />}
-                      </>
-                    )}
+                    {({ isActive }) =>
+                      sidebarCollapsed ? (
+                        <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                      ) : (
+                        <>
+                          <span className="flex items-center gap-3 whitespace-nowrap">
+                            <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                            {t(item.key)}
+                          </span>
+                          {isActive && <ChevronRight className="h-4 w-4 shrink-0" strokeWidth={1.75} />}
+                        </>
+                      )
+                    }
                   </NavLink>
                 );
               })}
               <button
                 onClick={() => setDemoRunning(true)}
-                className="w-full flex items-center justify-between h-11 px-4 rounded-full text-sm font-semibold text-indigo hover:bg-lavender/60 transition-colors"
+                title={sidebarCollapsed ? 'Run 2-Min Demo' : undefined}
+                aria-label={sidebarCollapsed ? 'Run 2-Min Demo' : undefined}
+                className={cn(
+                  'flex items-center h-11 rounded-full text-sm font-semibold text-indigo hover:bg-lavender/60 transition-colors',
+                  sidebarCollapsed ? 'w-11 mx-auto justify-center px-0' : 'w-full justify-between px-4',
+                )}
               >
-                <span className="flex items-center gap-3">
-                  <Play className="h-4 w-4" strokeWidth={1.75} />
-                  Run 2-Min Demo
-                </span>
+                {sidebarCollapsed ? (
+                  <Play className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                ) : (
+                  <span className="flex items-center gap-3 whitespace-nowrap">
+                    <Play className="h-4 w-4 shrink-0" strokeWidth={1.75} />
+                    Run 2-Min Demo
+                  </span>
+                )}
               </button>
             </nav>
           </div>
@@ -128,10 +202,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="border-t border-line pt-4 space-y-1">
           <NavLink
             to="/styleguide"
-            className="flex items-center justify-between h-10 px-4 rounded-full text-xs font-medium text-ink-soft hover:bg-sand"
+            title={sidebarCollapsed ? 'Design System' : undefined}
+            aria-label={sidebarCollapsed ? 'Design System' : undefined}
+            className={cn(
+              'flex items-center h-10 rounded-full text-xs font-medium text-ink-soft hover:bg-sand',
+              sidebarCollapsed ? 'w-10 mx-auto justify-center px-0' : 'justify-between px-4',
+            )}
           >
-            <span>Design System</span>
-            <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+            {!sidebarCollapsed && <span className="whitespace-nowrap">Design System</span>}
+            <ExternalLink className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} />
           </NavLink>
         </div>
       </aside>
@@ -184,6 +263,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </option>
               ))}
             </select>
+            {user ? (
+              <div className="flex items-center gap-2">
+                <span className="hidden md:inline-flex items-center h-10 px-3 rounded-full border border-line bg-surface text-xs font-semibold text-ink max-w-[160px] truncate">
+                  {user.name}
+                </span>
+                <button
+                  onClick={handleLogout}
+                  aria-label="Sign out"
+                  title="Sign out"
+                  className="h-10 px-3 rounded-full border border-line bg-surface hover:bg-sand text-xs font-semibold text-ink-soft hover:text-ink inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <LogOut className="h-4 w-4" strokeWidth={1.75} />
+                  <span className="hidden sm:inline">Logout</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => navigate('/login')}
+                className="h-10 px-4 rounded-full bg-orchid text-on-accent text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-95 transition-opacity"
+              >
+                <LogIn className="h-4 w-4" strokeWidth={1.75} />
+                <span>Sign In</span>
+              </button>
+            )}
           </div>
         </header>
 

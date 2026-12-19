@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { Clock, MapPin, Phone, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, Clock, MapPin, Phone, RefreshCw, ShieldCheck } from 'lucide-react';
 import type { SearchResponseDTO, SearchResultDTO } from '@partlink/shared';
 import { apiFetch } from '../lib/api';
 import { HardCard } from '../components/brand/HardCard';
@@ -12,6 +12,7 @@ import { StatChip } from '../components/brand/StatChip';
 import { Sticker } from '../components/brand/Sticker';
 
 export function Results() {
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const [radarDone, setRadarDone] = useState(false);
   const [tab, setTab] = useState<'ALL' | 'FACTORY' | 'DEALER' | 'REPAIR_SHOP'>('ALL');
@@ -31,13 +32,14 @@ export function Results() {
     lng: Number(params.get('lng') || 78.981),
   };
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['search', body],
     queryFn: () =>
       apiFetch<SearchResponseDTO>('/search', {
         method: 'POST',
         body: JSON.stringify(body),
       }),
+    retry: 1,
   });
 
   if (isLoading || !radarDone) {
@@ -52,6 +54,30 @@ export function Results() {
         <p className="font-mono text-xs uppercase tracking-widest text-muted mt-6">
           Matching messy records across Hingna, Butibori, MIHAN & Kalmeshwar
         </p>
+      </HardCard>
+    );
+  }
+
+  if (isError) {
+    return (
+      <HardCard tone="surface" className="max-w-xl mx-auto text-center py-10 space-y-4">
+        <AlertTriangle className="h-10 w-10 text-danger mx-auto" />
+        <h2 className="font-display font-extrabold text-2xl">Search service unavailable</h2>
+        <p className="text-sm text-ink-soft">
+          {error instanceof Error
+            ? error.message
+            : 'Could not reach the PartLink API. Make sure the backend server is running on port 4000.'}
+        </p>
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <PillButton variant="secondary" onClick={() => refetch()}>
+            <span className="inline-flex items-center gap-2">
+              <RefreshCw className="h-4 w-4" /> Retry search
+            </span>
+          </PillButton>
+          <PillButton variant="secondary" onClick={() => navigate('/new-request')}>
+            Back to Find a Part
+          </PillButton>
+        </div>
       </HardCard>
     );
   }
@@ -84,14 +110,48 @@ export function Results() {
           <button
             key={t}
             onClick={() => setTab(t)}
-            className={`px-4 py-2 rounded-full text-xs font-mono font-bold uppercase tracking-wider border ${
-              tab === t ? 'bg-cta-bg text-cta-fg border-ink' : 'bg-surface text-ink-soft border-line'
+            className={`px-4 py-2 rounded-full text-xs font-mono font-bold uppercase tracking-wider border transition-colors ${
+              tab === t ? 'bg-cta-bg text-cta-fg border-cta-bg' : 'bg-surface text-ink-soft border-line hover:text-ink'
             }`}
           >
             {t.replace('_', ' ')}
           </button>
         ))}
       </div>
+
+      {filtered.length === 0 && (
+        <HardCard tone="surface" className="text-center py-10 space-y-4">
+          <h3 className="font-display font-bold text-xl">
+            No {tab === 'ALL' ? '' : `${tab.replace('_', ' ').toLowerCase()} `}matches found for &ldquo;{body.partText}&rdquo;
+          </h3>
+          <p className="text-sm text-ink-soft max-w-md mx-auto">
+            Try switching filter tabs or search one of these common stocked parts across Hingna, Butibori, MIHAN & Kalmeshwar:
+          </p>
+          <div className="flex flex-wrap justify-center gap-2 pt-1">
+            {[
+              { label: '6205-2RS Bearing', partText: '6205-2RS ball bearing', partNo: '6205-2RS' },
+              { label: 'B-52 V-Belt', partText: 'Classical V-Belt B-52', partNo: 'B-52' },
+              { label: 'M12 Proximity Sensor', partText: 'Inductive proximity sensor M12 PNP NO', partNo: 'PR12-4DP' },
+              { label: '5/2 Solenoid Valve', partText: 'Pneumatic solenoid valve 5/2 way 24V DC', partNo: '4V210-08-24V' },
+            ].map((ex) => (
+              <button
+                key={ex.partNo}
+                type="button"
+                onClick={() => {
+                  const next = new URLSearchParams(params);
+                  next.set('partText', ex.partText);
+                  next.set('partNo', ex.partNo);
+                  setTab('ALL');
+                  navigate(`/results?${next.toString()}`);
+                }}
+                className="px-3.5 py-2 rounded-full border border-line bg-sand hover:border-indigo hover:text-indigo text-xs font-semibold text-ink transition-colors"
+              >
+                {ex.label}
+              </button>
+            ))}
+          </div>
+        </HardCard>
+      )}
 
       <div className="space-y-4">
         {filtered.map((r, i) => (
