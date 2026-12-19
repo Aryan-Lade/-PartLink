@@ -1,27 +1,26 @@
 <div align="center">
 
-# PartLink — Find the part. Restart the line.
+<img src="client/public/favicon.svg" alt="PartLink Logo" width="56" height="56" />
 
-**Hyperlocal Emergency Industrial Spare-Parts Network for Vidarbha MIDC Clusters**
+# PartLink
 
-*Built for **Junction 2027** · Official Hackathon of **Advantage Vidarbha 2027** · **Team Anonymous Coders***
+### *Find the part. Restart the line.*
 
-[![Live App](https://img.shields.io/badge/Live_Website-part--link--five.vercel.app-5A3BEF?style=for-the-badge&logo=vercel&logoColor=white)](https://part-link-five.vercel.app/)
-[![Demo Video](https://img.shields.io/badge/Watch_Demo_Video-Google_Drive-0F9D58?style=for-the-badge&logo=googledrive&logoColor=white)](https://drive.google.com/drive/folders/1wkIIZAiMl23GpFOcPgceFNoFVmuMJhh4?usp=sharing)
-[![Stack](https://img.shields.io/badge/Stack-React_18_%2B_Node_20_%2B_Prisma-0A0F1C?style=for-the-badge&logo=typescript&logoColor=5CE1FF)](#tech-stack--monorepo-structure)
-[![Tests](https://img.shields.io/badge/Vitest-20%2F20_Passing-167A47?style=for-the-badge)](#how-to-run--verify)
+Hyperlocal Emergency Industrial Spare-Parts Network for Vidarbha MIDC Clusters  
+Built for **Junction 2027** · **Advantage Vidarbha 2027** · **Team Anonymous Coders**
 
 <br />
 
-<img src="docs/assets/banner-hook.jpg" alt="PartLink — Emergency 6205-2RS Bearing Rescue in MIDC Hingna" width="100%" />
+[![Live Website](https://img.shields.io/badge/Live_Demo-part--link--five.vercel.app-5A3BEF?style=flat-square&logo=vercel&logoColor=white)](https://part-link-five.vercel.app/)
+[![Demo Video](https://img.shields.io/badge/Demo_Video-Google_Drive-0F9D58?style=flat-square&logo=googledrive&logoColor=white)](https://drive.google.com/drive/folders/1wkIIZAiMl23GpFOcPgceFNoFVmuMJhh4?usp=sharing)
+[![Vitest](https://img.shields.io/badge/Tests-20%2F20_Passing-167A47?style=flat-square)](server/tests)
+[![Architecture](https://img.shields.io/badge/Docs-Architecture-0A0F1C?style=flat-square)](docs/ARCHITECTURE.md)
 
 <br />
 
-> **Quick Links:**
-> [Live Website](https://part-link-five.vercel.app/) ·
-> [Demo Video (Google Drive)](https://drive.google.com/drive/folders/1wkIIZAiMl23GpFOcPgceFNoFVmuMJhh4?usp=sharing) ·
-> [Architecture Docs](docs/ARCHITECTURE.md) ·
-> [Pitch Script](docs/PITCH_SCRIPT.md)
+<img src="docs/assets/screen-home-dark.png" alt="PartLink Live Dashboard in Chrome Night Mode" width="100%" />
+
+<sub><i>PartLink Overview Dashboard in Chrome Night mode — live MIDC Hingna pilot, collapsible icon-rail sidebar, bilingual toggle, and instant part search.</i></sub>
 
 </div>
 
@@ -29,9 +28,22 @@
 
 ## The Problem
 
-In **MIDC Hingna**, a single **₹350 `6205-2RS` bearing** can halt an entire production line. Every hour of downtime costs **₹7,800+** in idle workers, missed dispatches, and machine restart overhead. Factories routinely wait **48 hours** for out-of-station distributors—when the exact part (or a cross-brand equivalent) is sitting unused **8 km away** in **Butibori**, a local dealer's rack, or a repair shop's spare bin.
+<table>
+<tr>
+<td width="55%" valign="top">
+
+In **MIDC Hingna**, a single **₹350 `6205-2RS` bearing** can halt an entire production line. Every hour of downtime costs **₹7,800+** in idle workers, missed dispatches, and machine restart overhead.
+
+Factories routinely wait **48 hours** for out-of-station distributors—when the exact part (or a cross-brand equivalent) is sitting unused **8 km away** in **Butibori**, a local dealer's rack, or a repair shop's spare bin.
 
 **The buyer doesn't know it exists. The holder doesn't know anyone needs it.**
+
+</td>
+<td width="45%" valign="middle">
+<img src="docs/assets/banner-hook.jpg" alt="6205-2RS Bearing Rescue in MIDC Hingna" width="100%" />
+</td>
+</tr>
+</table>
 
 ---
 
@@ -47,11 +59,6 @@ In **MIDC Hingna**, a single **₹350 `6205-2RS` bearing** can halt an entire pr
 | **Messy Inventory Indexed** | **493 cleaned stock records** ingested from messy sources |
 | **Downtime Reduction** | **48 hrs → < 2 hrs** average turnaround (`60+` matched requests) |
 | **UI Modes & Languages** | **Light & Chrome Night (Dark)** themes · **English / हिन्दी (EN \| हिं)** |
-
-<div align="center">
-  <img src="docs/assets/screen-home-dark.png" alt="PartLink Overview Dashboard in Chrome Night Mode" width="100%" />
-  <sub><i>PartLink Overview Dashboard in Chrome Night dark mode — featuring collapsible icon-rail sidebar, live cluster stats, and bilingual toggle.</i></sub>
-</div>
 
 ---
 
