@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { setAppLanguage } from '../i18n';
 
 interface UiState {
   theme: 'light' | 'dark';
@@ -15,7 +16,7 @@ interface UiState {
 
 export const useUiStore = create<UiState>((set) => ({
   theme: 'light',
-  lang: 'en',
+  lang: (typeof window !== 'undefined' && (localStorage.getItem('partlink.lang') as 'en' | 'hi')) || 'en',
   activeSellerId: 'seller-butibori-factory',
   activeRequestId: null,
   demoRunning: false,
@@ -25,7 +26,10 @@ export const useUiStore = create<UiState>((set) => ({
       document.documentElement.setAttribute('data-theme', next);
       return { theme: next };
     }),
-  setLang: (lang) => set({ lang }),
+  setLang: (lang) => {
+    setAppLanguage(lang);
+    set({ lang });
+  },
   setActiveSellerId: (activeSellerId) => set({ activeSellerId }),
   setActiveRequestId: (activeRequestId) => set({ activeRequestId }),
   setDemoRunning: (demoRunning) => set({ demoRunning }),

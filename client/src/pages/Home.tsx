@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { HardCard } from '../components/brand/HardCard';
 import { MonoLabel } from '../components/brand/MonoLabel';
 import { PillButton } from '../components/brand/PillButton';
@@ -9,6 +10,7 @@ import { Sticker } from '../components/brand/Sticker';
 import { useUiStore } from '../store/ui';
 
 export function Home() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const { setDemoRunning } = useUiStore();
 
@@ -16,17 +18,17 @@ export function Home() {
     <div className="space-y-10 pb-8">
       {/* Hero HardCard */}
       <HardCard tone="lavender" size="hero" noHover className="p-6 md:p-10">
-        <Sticker>PILOT HUB</Sticker>
+        <Sticker>{t('home.sticker')}</Sticker>
         <h1 className="font-display font-extrabold text-[44px] sm:text-[60px] md:text-[80px] mt-5 max-w-4xl">
-          Line down?
+          {t('home.heroTitle1')}
           <br />
-          Find the part in minutes.
+          {t('home.heroTitle2')}
         </h1>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-8 items-end">
           {/* Left: Sand inner timer/metric panel */}
           <div className="lg:col-span-7 bg-sand rounded-[24px] p-6 border border-line">
-            <MonoLabel>NO PART. NO PRODUCTION. AVG MATCH TIME</MonoLabel>
+            <MonoLabel>{t('home.clockLabel')}</MonoLabel>
             <div className="font-display font-extrabold text-5xl md:text-7xl tabular-nums mt-2">
               00:38:00
             </div>
@@ -49,7 +51,7 @@ export function Home() {
               LINE DOWN SOS
             </PillButton>
             <PillButton variant="primary" showArrow onClick={() => navigate('/new-request')}>
-              Find the part
+              {t('home.ctaFind')}
             </PillButton>
           </div>
         </div>

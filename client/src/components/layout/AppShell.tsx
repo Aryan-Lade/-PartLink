@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import {
   Activity,
   AlertTriangle,
@@ -24,13 +25,13 @@ import { HardCard } from '../brand/HardCard';
 import { PillButton } from '../brand/PillButton';
 
 const NAV_ITEMS = [
-  { to: '/', label: 'Overview', icon: Home },
-  { to: '/new-request', label: 'Find a Part', icon: Search },
-  { to: '/track', label: 'Requests', icon: Activity },
-  { to: '/inventory', label: 'Inventory', icon: Package },
-  { to: '/seller', label: 'Seller Desk', icon: Store },
-  { to: '/impact', label: 'Impact', icon: TrendingUp },
-  { to: '/scale', label: 'Scale Plan', icon: Compass },
+  { to: '/', key: 'nav.overview', icon: Home },
+  { to: '/new-request', key: 'nav.findPart', icon: Search },
+  { to: '/track', key: 'nav.requests', icon: Activity },
+  { to: '/inventory', key: 'nav.inventory', icon: Package },
+  { to: '/seller', key: 'nav.sellerDesk', icon: Store },
+  { to: '/impact', key: 'nav.impact', icon: TrendingUp },
+  { to: '/scale', key: 'nav.scalePlan', icon: Compass },
 ];
 
 const PERSONAS = [
@@ -41,6 +42,7 @@ const PERSONAS = [
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  const { t } = useTranslation();
   const { theme, toggleTheme, lang, setLang, activeSellerId, setActiveSellerId, demoRunning, setDemoRunning } =
     useUiStore();
   const [bannerOpen, setBannerOpen] = useState(true);
@@ -100,7 +102,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       <>
                         <span className="flex items-center gap-3">
                           <Icon className="h-4 w-4" strokeWidth={1.75} />
-                          {item.label}
+                          {t(item.key)}
                         </span>
                         {isActive && <ChevronRight className="h-4 w-4" strokeWidth={1.75} />}
                       </>

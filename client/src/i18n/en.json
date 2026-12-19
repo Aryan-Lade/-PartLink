@@ -1,0 +1,53 @@
+{
+  "nav": {
+    "allClusters": "All Clusters",
+    "workspace": "WORKSPACE",
+    "overview": "Overview",
+    "findPart": "Find a Part",
+    "requests": "Requests",
+    "inventory": "Inventory",
+    "sellerDesk": "Seller Desk",
+    "impact": "Impact",
+    "scalePlan": "Scale Plan",
+    "runDemo": "Run 2-Min Demo",
+    "designSystem": "Design System",
+    "liveStatus": "Live · {{count}} sellers online",
+    "banner": "Pilot live: {{count}} sellers across 4 MIDC areas are online."
+  },
+  "home": {
+    "sticker": "PILOT HUB",
+    "heroTitle1": "Line down?",
+    "heroTitle2": "Find the part in minutes.",
+    "clockLabel": "NO PART. NO PRODUCTION. AVG MATCH TIME",
+    "matchesGoal": "{{count}} MATCHES THIS MONTH",
+    "goal": "GOAL: 100",
+    "sos": "LINE DOWN SOS",
+    "ctaFind": "Find the part",
+    "sellersOnline": "SELLERS ONLINE",
+    "partsListed": "PARTS LISTED",
+    "avgMatch": "AVG MATCH",
+    "pilotArea": "PILOT AREA",
+    "howNote": "how it works",
+    "howTitle": "From breakdown to restarted line",
+    "step1Title": "Describe or snap the part",
+    "step1Desc": "Works with messy part numbers, Hinglish text, or a quick photo from the shop floor.",
+    "step2Title": "Alert top 3 nearby",
+    "step2Desc": "Ranked by exact/equivalent match, ETA, trust score, and stock freshness. First to accept wins.",
+    "step3Title": "Rider or self-pickup",
+    "step3Desc": "Track live delivery across the Nagpur MIDC belt and log downtime saved.",
+    "sellerCtaTitle": "Turn idle spares into recovered capital",
+    "sellerCtaBtn": "Upload stock list",
+    "demoCtaTitle": "Watch the 2-minute live demo",
+    "demoCtaBtn": "Run Demo"
+  },
+  "auth": {
+    "signIn": "SIGN IN",
+    "welcome": "Welcome back to the belt.",
+    "phoneLabel": "MOBILE NUMBER (10 DIGITS)",
+    "sendOtp": "Send OTP",
+    "verifyOtp": "Verify & Sign In",
+    "tryBuyer": "Try as Demo Buyer",
+    "trySeller": "Try as Demo Seller",
+    "signOut": "Sign out"
+  }
+}
