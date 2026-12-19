@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { AuthResponseDTO, UserDTO } from '@partlink/shared';
-import { apiFetch, getAuthToken } from '../lib/api';
+import { ApiError, apiFetch, getAuthToken } from '../lib/api';
+import { localLogin, localLogout, localMe, localRegister } from '../lib/localAuth';
 import { useUiStore } from './ui';
 
 interface RegisterInput {
@@ -24,6 +25,11 @@ interface AuthState {
 
 const TOKEN_KEY = 'partlink.token';
 
+function isBackendUnavailable(err: unknown): boolean {
+  if (err instanceof ApiError) return err.status === 404 || err.status === 502 || err.status === 503;
+  return err instanceof TypeError;
+}
+
 export const useAuthStore = create<AuthState>((set, get) => ({
   user: null,
   token: getAuthToken(),
@@ -34,6 +40,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const token = getAuthToken();
     if (!token) {
       set({ user: null, token: null, hydrated: true });
+      return;
+    }
+    if (token.startsWith('local-token-')) {
+      const user = await localMe(token);
+      if (!user) {
+        localStorage.removeItem(TOKEN_KEY);
+        set({ user: null, token: null, hydrated: true });
+        return;
+      }
+      if (user.sellerId) {
+        useUiStore.getState().setActiveSellerId(user.sellerId);
+      }
+      set({ user, token, hydrated: true });
       return;
     }
     try {
@@ -51,10 +70,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   login: async (email, password) => {
     set({ loading: true });
     try {
-      const data = await apiFetch<AuthResponseDTO>('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email, password }),
-      });
+      let data: AuthResponseDTO;
+      try {
+        data = await apiFetch<AuthResponseDTO>('/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ email, password }),
+        });
+      } catch (err) {
+        if (!isBackendUnavailable(err)) throw err;
+        data = await localLogin(email, password);
+      }
       localStorage.setItem(TOKEN_KEY, data.token);
       if (data.user.sellerId) {
         useUiStore.getState().setActiveSellerId(data.user.sellerId);
@@ -70,10 +95,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   register: async (input) => {
     set({ loading: true });
     try {
-      const data = await apiFetch<AuthResponseDTO>('/auth/register', {
-        method: 'POST',
-        body: JSON.stringify(input),
-      });
+      let data: AuthResponseDTO;
+      try {
+        data = await apiFetch<AuthResponseDTO>('/auth/register', {
+          method: 'POST',
+          body: JSON.stringify(input),
+        });
+      } catch (err) {
+        if (!isBackendUnavailable(err)) throw err;
+        data = await localRegister(input);
+      }
       localStorage.setItem(TOKEN_KEY, data.token);
       if (data.user.sellerId) {
         useUiStore.getState().setActiveSellerId(data.user.sellerId);
@@ -89,12 +120,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   logout: async () => {
     const token = get().token;
     try {
-      if (token) {
+      if (token && !token.startsWith('local-token-')) {
         await apiFetch('/auth/logout', { method: 'POST' });
       }
     } catch {
       // ignore network errors during logout cleanup
     } finally {
+      localLogout();
       localStorage.removeItem(TOKEN_KEY);
       set({ user: null, token: null });
     }
