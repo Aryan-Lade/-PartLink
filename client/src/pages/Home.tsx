@@ -1,0 +1,147 @@
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+import { HardCard } from '../components/brand/HardCard';
+import { MonoLabel } from '../components/brand/MonoLabel';
+import { PillButton } from '../components/brand/PillButton';
+import { ScriptNote } from '../components/brand/ScriptNote';
+import { StatChip } from '../components/brand/StatChip';
+import { Sticker } from '../components/brand/Sticker';
+import { useUiStore } from '../store/ui';
+
+export function Home() {
+  const navigate = useNavigate();
+  const { setDemoRunning } = useUiStore();
+
+  return (
+    <div className="space-y-10 pb-8">
+      {/* Hero HardCard */}
+      <HardCard tone="lavender" size="hero" noHover className="p-6 md:p-10">
+        <Sticker>PILOT HUB</Sticker>
+        <h1 className="font-display font-extrabold text-[44px] sm:text-[60px] md:text-[80px] mt-5 max-w-4xl">
+          Line down?
+          <br />
+          Find the part in minutes.
+        </h1>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-8 items-end">
+          {/* Left: Sand inner timer/metric panel */}
+          <div className="lg:col-span-7 bg-sand rounded-[24px] p-6 border border-line">
+            <MonoLabel>NO PART. NO PRODUCTION. AVG MATCH TIME</MonoLabel>
+            <div className="font-display font-extrabold text-5xl md:text-7xl tabular-nums mt-2">
+              00:38:00
+            </div>
+            <div className="mt-4 h-3 w-full rounded-full bg-surface overflow-hidden border border-line">
+              <div className="h-full w-3/4 bg-indigo rounded-full" />
+            </div>
+            <div className="mt-2 flex justify-between font-mono text-[11px] font-bold uppercase text-muted">
+              <span>60 MATCHES THIS MONTH</span>
+              <span>GOAL: 100</span>
+            </div>
+          </div>
+
+          {/* Right: Primary CTA */}
+          <div className="lg:col-span-5 flex flex-col gap-3">
+            <PillButton
+              variant="danger"
+              className="lg:hidden"
+              onClick={() => navigate('/new-request')}
+            >
+              LINE DOWN SOS
+            </PillButton>
+            <PillButton variant="primary" showArrow onClick={() => navigate('/new-request')}>
+              Find the part
+            </PillButton>
+          </div>
+        </div>
+      </HardCard>
+
+      {/* 4 KPI Stat Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
+        <HardCard tone="lavender" size="sm">
+          <div className="font-display font-extrabold text-3xl md:text-4xl tabular-nums">23</div>
+          <MonoLabel className="mt-1">SELLERS ONLINE</MonoLabel>
+        </HardCard>
+        <HardCard tone="pink" size="sm">
+          <div className="font-display font-extrabold text-3xl md:text-4xl tabular-nums">331</div>
+          <MonoLabel className="mt-1">PARTS LISTED</MonoLabel>
+        </HardCard>
+        <HardCard tone="periwinkle" size="sm">
+          <div className="font-display font-extrabold text-3xl md:text-4xl tabular-nums">38 MIN</div>
+          <MonoLabel className="mt-1">AVG MATCH</MonoLabel>
+        </HardCard>
+        <HardCard tone="surface" size="sm">
+          <div className="font-display font-extrabold text-2xl md:text-3xl">MIDC Hingna</div>
+          <MonoLabel className="mt-1">PILOT AREA</MonoLabel>
+        </HardCard>
+      </div>
+
+      {/* StatChip Row */}
+      <div className="flex flex-wrap gap-3">
+        <StatChip checked>12 verified sellers</StatChip>
+        <StatChip>Pilot: Hingna · Butibori · MIHAN · Kalmeshwar</StatChip>
+        <StatChip live>Live now · 8 requests open</StatChip>
+      </div>
+
+      {/* How it works */}
+      <section className="space-y-4">
+        <ScriptNote>how it works</ScriptNote>
+        <h2 className="font-display font-extrabold text-3xl md:text-4xl">
+          From breakdown to restarted line
+        </h2>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <HardCard tone="surface">
+            <MonoLabel>01 / REQUEST</MonoLabel>
+            <h3 className="font-display font-bold text-2xl mt-2">Describe or snap the part</h3>
+            <p className="text-sm text-ink-soft mt-2">
+              Works with messy part numbers, Hinglish text, or a quick photo from the shop floor.
+            </p>
+          </HardCard>
+          <HardCard tone="lavender">
+            <MonoLabel>02 / BROADCAST</MonoLabel>
+            <h3 className="font-display font-bold text-2xl mt-2">Alert top 3 nearby</h3>
+            <p className="text-sm text-ink-soft mt-2">
+              Ranked by exact/equivalent match, ETA, trust score, and stock freshness. First to accept wins.
+            </p>
+          </HardCard>
+          <HardCard tone="periwinkle">
+            <MonoLabel>03 / DISPATCH</MonoLabel>
+            <h3 className="font-display font-bold text-2xl mt-2">Rider or self-pickup</h3>
+            <p className="text-sm text-ink-soft mt-2">
+              Track live delivery across the Nagpur MIDC belt and log downtime saved.
+            </p>
+          </HardCard>
+        </div>
+      </section>
+
+      {/* Bottom CTAs */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <HardCard tone="pink">
+          <MonoLabel>FOR DEALERS & FACTORIES</MonoLabel>
+          <h3 className="font-display font-extrabold text-2xl mt-2">
+            Turn idle spares into recovered capital
+          </h3>
+          <div className="mt-4">
+            <PillButton variant="secondary" onClick={() => navigate('/inventory')}>
+              Upload stock list
+            </PillButton>
+          </div>
+        </HardCard>
+        <HardCard tone="periwinkle">
+          <MonoLabel>INTERACTIVE WALKTHROUGH</MonoLabel>
+          <h3 className="font-display font-extrabold text-2xl mt-2">
+            Watch the 2-minute live demo
+          </h3>
+          <div className="mt-4">
+            <PillButton variant="primary" showArrow onClick={() => setDemoRunning(true)}>
+              Run Demo
+            </PillButton>
+          </div>
+        </HardCard>
+      </div>
+
+      <footer className="pt-6 border-t border-line font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-muted text-center">
+        BUILT FOR JUNCTION 2027 · OFFICIAL HACKATHON OF ADVANTAGE VIDARBHA 2027 · TEAM ANONYMOUS CODERS
+      </footer>
+    </div>
+  );
+}
