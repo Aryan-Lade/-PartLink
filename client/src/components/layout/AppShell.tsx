@@ -1,0 +1,279 @@
+import React, { useState } from 'react';
+import { NavLink, useNavigate } from 'react-router-dom';
+import {
+  Activity,
+  AlertTriangle,
+  Bell,
+  ChevronRight,
+  Compass,
+  ExternalLink,
+  Home,
+  MessageCircle,
+  Moon,
+  Package,
+  Play,
+  Search,
+  Store,
+  Sun,
+  TrendingUp,
+  X,
+} from 'lucide-react';
+import { cn } from '../../lib/utils';
+import { useUiStore } from '../../store/ui';
+import { HardCard } from '../brand/HardCard';
+import { PillButton } from '../brand/PillButton';
+
+const NAV_ITEMS = [
+  { to: '/', label: 'Overview', icon: Home },
+  { to: '/new-request', label: 'Find a Part', icon: Search },
+  { to: '/track', label: 'Requests', icon: Activity },
+  { to: '/inventory', label: 'Inventory', icon: Package },
+  { to: '/seller', label: 'Seller Desk', icon: Store },
+  { to: '/impact', label: 'Impact', icon: TrendingUp },
+  { to: '/scale', label: 'Scale Plan', icon: Compass },
+];
+
+const PERSONAS = [
+  { id: 'seller-butibori-factory', label: 'Butibori Precision Gears' },
+  { id: 'seller-hingna-dealer', label: 'Vidarbha Bearings & Tools' },
+  { id: 'seller-hingna-repair', label: 'Hingna Motor Rewinders' },
+  { id: 'seller-sharma-auto', label: 'Sharma Auto Components' },
+];
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const { theme, toggleTheme, lang, setLang, activeSellerId, setActiveSellerId, demoRunning, setDemoRunning } =
+    useUiStore();
+  const [bannerOpen, setBannerOpen] = useState(true);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const navigate = useNavigate();
+
+  return (
+    <div className="min-h-screen bg-canvas text-ink flex flex-col lg:flex-row">
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:flex lg:w-[320px] lg:shrink-0 lg:flex-col bg-surface border-r border-line p-6 justify-between sticky top-0 h-screen">
+        <div>
+          <button
+            onClick={() => navigate('/scale')}
+            className="text-xs font-medium text-muted hover:text-ink transition-colors mb-5 inline-flex items-center gap-1"
+          >
+            ← All Clusters
+          </button>
+
+          <div className="mb-6">
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-xl bg-ink text-white flex items-center justify-center font-display font-extrabold text-lg">
+                P
+              </div>
+              <div>
+                <div className="font-display font-extrabold text-lg leading-tight">PartLink</div>
+                <div className="text-xs text-ink-soft">MIDC Hingna Pilot</div>
+              </div>
+            </div>
+            <div className="mt-3 inline-flex items-center gap-2 text-xs font-medium text-ink-soft">
+              <span className="h-2 w-2 rounded-full bg-success" />
+              <span>Live · 25 sellers online</span>
+            </div>
+          </div>
+
+          <div className="border-t border-line pt-5">
+            <span className="block font-mono text-[11px] font-bold uppercase tracking-[0.16em] text-muted mb-3 px-3">
+              WORKSPACE
+            </span>
+            <nav className="space-y-1">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.to === '/'}
+                    className={({ isActive }) =>
+                      cn(
+                        'flex items-center justify-between h-11 px-4 rounded-full text-sm font-semibold transition-colors',
+                        isActive
+                          ? 'bg-orchid text-white'
+                          : 'text-ink-soft hover:bg-sand hover:text-ink',
+                      )
+                    }
+                  >
+                    {({ isActive }) => (
+                      <>
+                        <span className="flex items-center gap-3">
+                          <Icon className="h-4 w-4" strokeWidth={1.75} />
+                          {item.label}
+                        </span>
+                        {isActive && <ChevronRight className="h-4 w-4" strokeWidth={1.75} />}
+                      </>
+                    )}
+                  </NavLink>
+                );
+              })}
+              <button
+                onClick={() => setDemoRunning(true)}
+                className="w-full flex items-center justify-between h-11 px-4 rounded-full text-sm font-semibold text-indigo hover:bg-lavender/60 transition-colors"
+              >
+                <span className="flex items-center gap-3">
+                  <Play className="h-4 w-4" strokeWidth={1.75} />
+                  Run 2-Min Demo
+                </span>
+              </button>
+            </nav>
+          </div>
+        </div>
+
+        <div className="border-t border-line pt-4 space-y-1">
+          <NavLink
+            to="/styleguide"
+            className="flex items-center justify-between h-10 px-4 rounded-full text-xs font-medium text-ink-soft hover:bg-sand"
+          >
+            <span>Design System</span>
+            <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.75} />
+          </NavLink>
+        </div>
+      </aside>
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0 pb-24 lg:pb-12">
+        {/* Top Strip */}
+        <header className="flex items-center justify-between lg:justify-end gap-3 px-4 md:px-10 py-4 border-b border-line bg-surface/60">
+          <div className="flex items-center gap-2 lg:hidden">
+            <div className="h-8 w-8 rounded-lg bg-ink text-white flex items-center justify-center font-display font-extrabold">
+              P
+            </div>
+            <span className="font-display font-extrabold text-base">PartLink</span>
+          </div>
+
+          <div className="flex items-center gap-2 md:gap-3">
+            <button
+              aria-label="Notifications"
+              className="h-10 w-10 rounded-full border border-line bg-surface flex items-center justify-center text-ink-soft hover:text-ink"
+            >
+              <Bell className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+            <button
+              onClick={toggleTheme}
+              aria-label="Toggle theme"
+              className="h-10 w-10 rounded-full border border-line bg-surface flex items-center justify-center text-ink-soft hover:text-ink"
+            >
+              {theme === 'light' ? (
+                <Moon className="h-4 w-4" strokeWidth={1.75} />
+              ) : (
+                <Sun className="h-4 w-4" strokeWidth={1.75} />
+              )}
+            </button>
+            <button
+              onClick={() => setLang(lang === 'en' ? 'hi' : 'en')}
+              className="h-10 px-3 rounded-full border border-line bg-surface font-mono text-xs font-bold text-ink"
+            >
+              {lang === 'en' ? 'EN | हिं' : 'हिं | EN'}
+            </button>
+            <select
+              aria-label="Viewing as seller"
+              value={activeSellerId}
+              onChange={(e) => setActiveSellerId(e.target.value)}
+              className="hidden sm:block h-10 px-3 rounded-full border border-line bg-surface text-xs font-semibold text-ink max-w-[190px] truncate"
+            >
+              {PERSONAS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  Viewing: {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </header>
+
+        {/* Status Banner */}
+        {bannerOpen && (
+          <div className="bg-success/15 border-b border-success/30 px-4 md:px-10 py-2.5 flex items-center justify-between text-xs md:text-sm font-medium text-ink">
+            <span>✓ Pilot live: 23 sellers across 4 MIDC areas are online.</span>
+            <button
+              onClick={() => setBannerOpen(false)}
+              aria-label="Dismiss banner"
+              className="p-1 hover:bg-success/20 rounded-full"
+            >
+              <X className="h-4 w-4" strokeWidth={1.75} />
+            </button>
+          </div>
+        )}
+
+        {/* Main Canvas */}
+        <main className="flex-1 w-full max-w-[1500px] mx-auto px-4 md:px-10 py-6 md:py-8">
+          {children}
+        </main>
+      </div>
+
+      {/* Desktop Help Bubble */}
+      {!demoRunning && (
+        <div className="hidden lg:block fixed bottom-6 right-6 z-40">
+          {helpOpen && (
+            <HardCard tone="surface" size="sm" className="w-72 mb-3">
+              <div className="flex items-center justify-between mb-2">
+                <span className="font-display font-bold text-base">Hi! How can we help?</span>
+                <button onClick={() => setHelpOpen(false)} aria-label="Close help">
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <p className="text-xs text-ink-soft mb-3">
+                PartLink matches broken-line part requests with nearby factories, dealers, and repair shops in minutes.
+              </p>
+              <div className="flex flex-col gap-2">
+                <PillButton variant="secondary" onClick={() => navigate('/new-request')}>
+                  Find a part now
+                </PillButton>
+                <PillButton variant="secondary" onClick={() => navigate('/scale')}>
+                  How the pilot works
+                </PillButton>
+              </div>
+            </HardCard>
+          )}
+          <button
+            onClick={() => setHelpOpen((o) => !o)}
+            aria-label="Help"
+            className="relative h-14 w-14 rounded-full bg-violet text-white flex items-center justify-center shadow-[4px_4px_0_0_var(--ink)] border-2 border-ink hover:-translate-y-0.5 transition-transform ml-auto"
+          >
+            <MessageCircle className="h-6 w-6" strokeWidth={1.75} />
+            <span className="absolute top-0 right-0 h-3.5 w-3.5 rounded-full bg-danger border-2 border-surface" />
+          </button>
+        </div>
+      )}
+
+      {/* Mobile Bottom Nav + SOS FAB */}
+      <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-surface border-t border-line px-2 py-2 flex items-center justify-around z-40">
+        {[
+          { to: '/', label: 'Home', icon: Home },
+          { to: '/new-request', label: 'Find', icon: Search },
+          { to: '/track', label: 'Requests', icon: Activity },
+          { to: '/inventory', label: 'Stock', icon: Package },
+          { to: '/seller', label: 'Seller', icon: Store },
+        ].map((item) => {
+          const Icon = item.icon;
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              className={({ isActive }) =>
+                cn(
+                  'flex flex-col items-center justify-center min-w-[56px] h-12 rounded-full px-3 text-[11px] font-semibold',
+                  isActive ? 'bg-orchid text-white' : 'text-ink-soft',
+                )
+              }
+            >
+              <Icon className="h-4 w-4 mb-0.5" strokeWidth={1.75} />
+              <span>{item.label}</span>
+            </NavLink>
+          );
+        })}
+      </nav>
+
+      <button
+        onClick={() => navigate('/new-request')}
+        aria-label="Line Down SOS"
+        className="lg:hidden fixed bottom-20 right-4 z-40 h-14 px-4 rounded-full bg-danger text-white border-2 border-ink shadow-[4px_4px_0_0_var(--ink)] font-display font-bold text-sm flex items-center gap-2"
+      >
+        <AlertTriangle className="h-4 w-4" strokeWidth={2} />
+        SOS
+      </button>
+    </div>
+  );
+}
