@@ -1,0 +1,167 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Seller {
+  id             String          @id @default(cuid())
+  name           String
+  type           String          // FACTORY | DEALER | REPAIR_SHOP
+  area           String          // HINGNA | BUTIBORI | MIHAN | KALMESHWAR
+  address        String
+  lat            Float
+  lng            Float
+  phone          String
+  whatsapp       String?
+  gstin          String?
+  verified       Boolean         @default(false)
+  privateMode    Boolean         @default(true)
+  trustScore     Float           @default(50)
+  avgResponseSec Int             @default(900)
+  fillRate       Float           @default(0.5)
+  stockAccuracy  Float           @default(0.5)
+  completedCount Int             @default(0)
+  createdAt      DateTime        @default(now())
+  inventory      InventoryItem[]
+  offers         RequestOffer[]
+
+  @@index([area])
+}
+
+model PartCatalog {
+  id              String          @id @default(cuid())
+  canonicalName   String
+  category        String
+  canonicalPartNo String
+  brand           String?
+  specJson        String?
+  equivalentGroup String?
+  items           InventoryItem[]
+}
+
+model InventoryItem {
+  id             String       @id @default(cuid())
+  sellerId       String
+  seller         Seller       @relation(fields: [sellerId], references: [id])
+  catalogId      String?
+  catalog        PartCatalog? @relation(fields: [catalogId], references: [id])
+  rawName        String
+  rawPartNo      String?
+  normName       String
+  normPartNo     String?
+  qty            Int?
+  unit           String       @default("pcs")
+  priceInr       Float?
+  condition      String       @default("NEW")
+  source         String
+  dataQuality    String       @default("LOW")
+  qualityNotes   String?
+  mapConfidence  Float        @default(0)
+  openForSale    Boolean      @default(false)
+  lastVerifiedAt DateTime?
+  lastMovedAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([normPartNo])
+  @@index([sellerId])
+  @@index([catalogId])
+}
+
+model EquivalentPart {
+  id         String @id @default(cuid())
+  groupKey   String
+  brand      String
+  partNo     String
+  normPartNo String
+
+  @@index([normPartNo])
+  @@index([groupKey])
+}
+
+model PartRequest {
+  id                  String         @id @default(cuid())
+  buyerName           String
+  buyerFactory        String
+  buyerSellerId       String?
+  buyerPhone          String
+  buyerArea           String
+  buyerLat            Float
+  buyerLng            Float
+  partText            String
+  partNo              String?
+  machine             String?
+  brand               String?
+  qty                 Int            @default(1)
+  urgency             String
+  downtimeCostPerHour Float?
+  photoUrl            String?
+  note                String?
+  isDemo              Boolean        @default(false)
+  status              String         @default("SEARCHING")
+  chosenOfferId       String?
+  createdAt           DateTime       @default(now())
+  confirmedAt         DateTime?
+  deliveredAt         DateTime?
+  restartedAt         DateTime?
+  offers              RequestOffer[]
+  events              RequestEvent[]
+}
+
+model RequestOffer {
+  id              String      @id @default(cuid())
+  requestId       String
+  request         PartRequest @relation(fields: [requestId], references: [id])
+  sellerId        String
+  seller          Seller      @relation(fields: [sellerId], references: [id])
+  inventoryItemId String?
+  rank            Int
+  score           Float
+  scoreBreakdown  String
+  distanceKm      Float
+  etaMinutes      Int
+  status          String      @default("PENDING")
+  alertedAt       DateTime?
+  respondedAt     DateTime?
+  reservedUntil   DateTime?
+  deadlineAt      DateTime?
+  wave            Int         @default(1)
+
+  @@index([requestId])
+}
+
+model RequestEvent {
+  id        String      @id @default(cuid())
+  requestId String
+  request   PartRequest @relation(fields: [requestId], references: [id])
+  type      String
+  payload   String?
+  at        DateTime    @default(now())
+}
+
+model Delivery {
+  id          String    @id @default(cuid())
+  requestId   String    @unique
+  mode        String
+  feeInr      Int       @default(0)
+  riderName   String?
+  riderPhone  String?
+  etaMinutes  Int?
+  pickedUpAt  DateTime?
+  deliveredAt DateTime?
+  routeJson   String?
+}
+
+model Rating {
+  id          String   @id @default(cuid())
+  requestId   String
+  sellerId    String
+  stars       Int
+  partMatched Boolean
+  comment     String?
+  createdAt   DateTime @default(now())
+}
