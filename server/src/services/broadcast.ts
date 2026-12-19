@@ -1,0 +1,277 @@
+import { RESPONSE_WINDOW_MINUTES, WAVE_SIZE, type UrgencyLevel } from '@partlink/shared';
+import { config } from '../config';
+import { prisma } from '../db';
+import { eventBus } from './eventBus';
+import { searchInventory } from './matching/retrieve';
+
+const escalationTimers = new Map<string, NodeJS.Timeout>();
+
+function scaledMs(minutes: number): number {
+  const scale = Math.max(1, config.timeScale);
+  return Math.max(1000, Math.round((minutes * 60_000) / scale));
+}
+
+export async function broadcastWave(requestId: string, wave: number): Promise<void> {
+  const req = await prisma.partRequest.findUnique({ where: { id: requestId } });
+  if (!req || req.status === 'CONFIRMED' || req.status === 'CANCELLED' || req.status === 'EXPIRED') {
+    return;
+  }
+
+  const urgency = req.urgency as UrgencyLevel;
+  const count = WAVE_SIZE[urgency] ?? 2;
+
+  const pendingOffers = await prisma.requestOffer.findMany({
+    where: { requestId, status: 'PENDING' },
+    orderBy: { rank: 'asc' },
+    take: count,
+  });
+
+  if (pendingOffers.length === 0) {
+    await prisma.partRequest.update({
+      where: { id: requestId },
+      data: { status: 'EXPIRED' },
+    });
+    await prisma.requestEvent.create({
+      data: { requestId, type: 'EXPIRED', payload: JSON.stringify({ wave }) },
+    });
+    eventBus.publish(`request:${requestId}`, {
+      type: 'EXPIRED',
+      requestId,
+      status: 'EXPIRED',
+      at: new Date().toISOString(),
+    });
+    return;
+  }
+
+  const now = new Date();
+  for (const offer of pendingOffers) {
+    await prisma.requestOffer.update({
+      where: { id: offer.id },
+      data: { status: 'ALERTED', alertedAt: now, wave },
+    });
+    eventBus.publish(`seller:${offer.sellerId}`, {
+      type: 'OFFER_ALERTED',
+      requestId,
+      offerId: offer.id,
+      status: 'BROADCAST',
+      at: now.toISOString(),
+    });
+  }
+
+  await prisma.partRequest.update({
+    where: { id: requestId },
+    data: { status: 'BROADCAST' },
+  });
+
+  await prisma.requestEvent.create({
+    data: {
+      requestId,
+      type: wave === 1 ? 'ALERT_SENT' : 'ESCALATED',
+      payload: JSON.stringify({ wave, offerIds: pendingOffers.map((o) => o.id) }),
+    },
+  });
+
+  eventBus.publish(`request:${requestId}`, {
+    type: wave === 1 ? 'ALERT_SENT' : 'ESCALATED',
+    requestId,
+    status: 'BROADCAST',
+    at: now.toISOString(),
+    data: { wave },
+  });
+
+  const windowMin = RESPONSE_WINDOW_MINUTES[urgency] ?? 10;
+  const timer = setTimeout(async () => {
+    await handleWaveTimeout(requestId, wave);
+  }, scaledMs(windowMin));
+  escalationTimers.set(requestId, timer);
+}
+
+export async function handleWaveTimeout(requestId: string, wave: number): Promise<void> {
+  const req = await prisma.partRequest.findUnique({ where: { id: requestId } });
+  if (!req || req.chosenOfferId || req.status !== 'BROADCAST') return;
+
+  await prisma.requestOffer.updateMany({
+    where: { requestId, wave, status: 'ALERTED' },
+    data: { status: 'NO_REPLY' },
+  });
+
+  await broadcastWave(requestId, wave + 1);
+}
+
+export async function createAndBroadcastRequest(input: {
+  buyerName: string;
+  buyerFactory: string;
+  buyerPhone: string;
+  buyerArea: string;
+  buyerLat: number;
+  buyerLng: number;
+  partText: string;
+  partNo?: string;
+  machine?: string;
+  brand?: string;
+  qty: number;
+  urgency: UrgencyLevel;
+  downtimeCostPerHour?: number;
+  photoUrl?: string;
+  excludeSellerId?: string;
+  autoBroadcast?: boolean;
+}) {
+  const req = await prisma.partRequest.create({
+    data: {
+      buyerName: input.buyerName,
+      buyerFactory: input.buyerFactory,
+      buyerPhone: input.buyerPhone,
+      buyerArea: input.buyerArea,
+      buyerLat: input.buyerLat,
+      buyerLng: input.buyerLng,
+      partText: input.partText,
+      partNo: input.partNo ?? null,
+      machine: input.machine ?? null,
+      brand: input.brand ?? null,
+      qty: input.qty,
+      urgency: input.urgency,
+      downtimeCostPerHour: input.downtimeCostPerHour ?? null,
+      photoUrl: input.photoUrl ?? null,
+      status: 'SEARCHING',
+    },
+  });
+
+  await prisma.requestEvent.create({
+    data: { requestId: req.id, type: 'CREATED' },
+  });
+
+  const { results } = await searchInventory({
+    partText: input.partText,
+    partNo: input.partNo,
+    brand: input.brand,
+    qty: input.qty,
+    urgency: input.urgency,
+    lat: input.buyerLat,
+    lng: input.buyerLng,
+    excludeSellerId: input.excludeSellerId,
+  });
+
+  const top12 = results.slice(0, 12);
+  for (let i = 0; i < top12.length; i++) {
+    const r = top12[i];
+    await prisma.requestOffer.create({
+      data: {
+        requestId: req.id,
+        sellerId: r.sellerId,
+        inventoryItemId: r.inventoryItemId,
+        rank: i + 1,
+        score: r.score,
+        scoreBreakdown: JSON.stringify(r.breakdown),
+        distanceKm: r.distanceKm,
+        etaMinutes: r.etaMinutes,
+        status: 'PENDING',
+        wave: 1,
+      },
+    });
+  }
+
+  await prisma.requestEvent.create({
+    data: {
+      requestId: req.id,
+      type: 'MATCHED',
+      payload: JSON.stringify({ count: top12.length }),
+    },
+  });
+
+  if (input.autoBroadcast !== false && top12.length > 0) {
+    await broadcastWave(req.id, 1);
+  }
+
+  return prisma.partRequest.findUnique({
+    where: { id: req.id },
+    include: { offers: { include: { seller: true }, orderBy: { rank: 'asc' } }, events: true },
+  });
+}
+
+export async function respondToOffer(
+  offerId: string,
+  response: 'ACCEPT' | 'DECLINE' | 'CALL_ME',
+  note?: string,
+) {
+  const now = new Date();
+
+  if (response === 'ACCEPT') {
+    const result = await prisma.$transaction(async (tx) => {
+      const offer = await tx.requestOffer.findUnique({
+        where: { id: offerId },
+        include: { request: true, seller: true },
+      });
+      if (!offer) throw new Error('Offer not found');
+      if (offer.request.chosenOfferId) {
+        throw new Error('Request already fulfilled by another seller');
+      }
+
+      const reservedUntil = new Date(now.getTime() + scaledMs(30));
+
+      await tx.requestOffer.update({
+        where: { id: offer.id },
+        data: { status: 'ACCEPTED', respondedAt: now, reservedUntil },
+      });
+
+      await tx.requestOffer.updateMany({
+        where: { requestId: offer.requestId, id: { not: offer.id }, status: 'ALERTED' },
+        data: { status: 'EXPIRED' },
+      });
+
+      await tx.partRequest.update({
+        where: { id: offer.requestId },
+        data: { status: 'CONFIRMED', chosenOfferId: offer.id, confirmedAt: now },
+      });
+
+      await tx.requestEvent.create({
+        data: {
+          requestId: offer.requestId,
+          type: 'ACCEPTED',
+          payload: JSON.stringify({ offerId: offer.id, sellerId: offer.sellerId, note }),
+        },
+      });
+
+      return offer;
+    });
+
+    const timer = escalationTimers.get(result.requestId);
+    if (timer) {
+      clearTimeout(timer);
+      escalationTimers.delete(result.requestId);
+    }
+
+    eventBus.publish(`request:${result.requestId}`, {
+      type: 'ACCEPTED',
+      requestId: result.requestId,
+      offerId: result.id,
+      status: 'CONFIRMED',
+      at: now.toISOString(),
+    });
+
+    return { ok: true, status: 'ACCEPTED', requestId: result.requestId };
+  }
+
+  const offer = await prisma.requestOffer.update({
+    where: { id: offerId },
+    data: {
+      status: response === 'CALL_ME' ? 'CALL_ME' : 'DECLINED',
+      respondedAt: now,
+    },
+  });
+
+  if (response === 'DECLINE' && offer.inventoryItemId) {
+    await prisma.inventoryItem.update({
+      where: { id: offer.inventoryItemId },
+      data: { qty: 0, qualityNotes: JSON.stringify(['seller_said_unavailable']) },
+    });
+  }
+
+  eventBus.publish(`request:${offer.requestId}`, {
+    type: response,
+    requestId: offer.requestId,
+    offerId: offer.id,
+    at: now.toISOString(),
+  });
+
+  return { ok: true, status: offer.status, requestId: offer.requestId };
+}
