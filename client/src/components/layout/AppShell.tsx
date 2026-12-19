@@ -9,6 +9,8 @@ import {
   Compass,
   ExternalLink,
   Home,
+  LogIn,
+  LogOut,
   MessageCircle,
   Moon,
   Package,
@@ -21,8 +23,10 @@ import {
   TrendingUp,
   X,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import { cn } from '../../lib/utils';
 import { useUiStore } from '../../store/ui';
+import { useAuthStore } from '../../store/auth';
 import { HardCard } from '../brand/HardCard';
 import { NightAtmosphere } from '../brand/NightAtmosphere';
 import { PillButton } from '../brand/PillButton';
@@ -58,9 +62,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     sidebarCollapsed,
     toggleSidebar,
   } = useUiStore();
+  const { user, logout } = useAuthStore();
   const [bannerOpen, setBannerOpen] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
   const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    toast.success('Signed out');
+    navigate('/login');
+  };
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col lg:flex-row">
@@ -252,6 +263,30 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 </option>
               ))}
             </select>
+            {user ? (
+              <div className="flex items-center gap-2">
+                <span className="hidden md:inline-flex items-center h-10 px-3 rounded-full border border-line bg-surface text-xs font-semibold text-ink max-w-[160px] truncate">
+                  {user.name}
+                </span>
+                <button
+                  onClick={handleLogout}
+                  aria-label="Sign out"
+                  title="Sign out"
+                  className="h-10 px-3 rounded-full border border-line bg-surface hover:bg-sand text-xs font-semibold text-ink-soft hover:text-ink inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <LogOut className="h-4 w-4" strokeWidth={1.75} />
+                  <span className="hidden sm:inline">Logout</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={() => navigate('/login')}
+                className="h-10 px-4 rounded-full bg-orchid text-on-accent text-xs font-bold inline-flex items-center gap-1.5 hover:opacity-95 transition-opacity"
+              >
+                <LogIn className="h-4 w-4" strokeWidth={1.75} />
+                <span>Sign In</span>
+              </button>
+            )}
           </div>
         </header>
 

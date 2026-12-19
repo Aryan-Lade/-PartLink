@@ -9,6 +9,7 @@ import { sellersRouter } from './routes/sellers';
 import { eventsRouter } from './routes/events';
 import { inventoryRouter } from './routes/inventory';
 import { impactRouter } from './routes/impact';
+import { authRouter } from './routes/auth';
 
 export const app = express();
 
@@ -19,6 +20,7 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, timeScale: config.timeScale });
 });
 
+app.use('/api/auth', authRouter);
 app.use('/api/search', searchRouter);
 app.use('/api/requests', requestsRouter);
 app.use('/api/offers', offersRouter);

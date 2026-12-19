@@ -68,3 +68,17 @@ export const QuickAddInventorySchema = z
   .refine((d) => Boolean(d.name?.trim() || d.partNo?.trim()), {
     message: 'Either part name or part number is required',
   });
+
+export const LoginSchema = z.object({
+  email: z.string().trim().email('Enter a valid email address'),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
+});
+
+export const RegisterSchema = z.object({
+  name: z.string().trim().min(2, 'Enter your full name'),
+  email: z.string().trim().email('Enter a valid email address'),
+  password: z.string().min(6, 'Password must be at least 6 characters'),
+  company: z.string().trim().min(2, 'Enter factory or shop name').optional(),
+  role: z.enum(['BUYER', 'SELLER']).default('BUYER'),
+  sellerId: z.string().optional(),
+});
