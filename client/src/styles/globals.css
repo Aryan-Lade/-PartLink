@@ -48,6 +48,19 @@
   box-shadow: 6px 6px 0 0 var(--cobalt);
 }
 
+[data-theme='dark'] .hard-card {
+  border: 1px solid rgba(201, 212, 226, 0.18);
+}
+
+[data-theme='dark'] .hard-card-hero {
+  border: 1px solid rgba(201, 212, 226, 0.35);
+}
+
+[data-theme='dark'] .iridescent-hairline {
+  height: 2px;
+  background: var(--iridescent);
+}
+
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }

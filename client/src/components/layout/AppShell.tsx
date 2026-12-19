@@ -22,6 +22,7 @@ import {
 import { cn } from '../../lib/utils';
 import { useUiStore } from '../../store/ui';
 import { HardCard } from '../brand/HardCard';
+import { NightAtmosphere } from '../brand/NightAtmosphere';
 import { PillButton } from '../brand/PillButton';
 
 const NAV_ITEMS = [
@@ -51,6 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col lg:flex-row">
+      <NightAtmosphere />
       {/* Desktop Sidebar */}
       <aside className="hidden lg:flex lg:w-[320px] lg:shrink-0 lg:flex-col bg-surface border-r border-line p-6 justify-between sticky top-0 h-screen">
         <div>
@@ -93,7 +95,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                       cn(
                         'flex items-center justify-between h-11 px-4 rounded-full text-sm font-semibold transition-colors',
                         isActive
-                          ? 'bg-orchid text-white'
+                          ? 'bg-orchid text-on-accent'
                           : 'text-ink-soft hover:bg-sand hover:text-ink',
                       )
                     }
@@ -171,9 +173,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             <select
               aria-label="Viewing as seller"
+              title={PERSONAS.find((p) => p.id === activeSellerId)?.label}
               value={activeSellerId}
               onChange={(e) => setActiveSellerId(e.target.value)}
-              className="hidden sm:block h-10 px-3 rounded-full border border-line bg-surface text-xs font-semibold text-ink max-w-[190px] truncate"
+              className="hidden sm:block h-10 px-3 rounded-full border border-line bg-surface text-xs font-semibold text-ink max-w-[280px] truncate"
             >
               {PERSONAS.map((p) => (
                 <option key={p.id} value={p.id}>
