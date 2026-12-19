@@ -1,0 +1,43 @@
+:root {
+  --canvas: #F6F5F1;
+  --surface: #FFFFFF;
+  --ink: #0A0A10;
+  --ink-soft: #4A4D63;
+  --muted: #7C7F93;
+  --line: #E3E2DC;
+
+  --lavender: #E4E8FB;
+  --pink: #F8E1EB;
+  --periwinkle: #D2DCF6;
+  --sand: #F3F2EE;
+  --chip: #DCE4FA;
+
+  --cobalt: #2150D8;
+  --indigo: #5A3BEF;
+  --orchid: #B8427D;
+  --violet: #5A28D9;
+
+  --success: #1F9D5C;
+  --warning: #F2A31B;
+  --danger: #E5372F;
+}
+
+[data-theme='dark'] {
+  --canvas: #0C0D1B;
+  --surface: #14162B;
+  --ink: #F2F3FA;
+  --ink-soft: #B4B7CC;
+  --muted: #8083A0;
+  --line: #262948;
+
+  --lavender: #1D2250;
+  --pink: #3A1F36;
+  --periwinkle: #1E2A55;
+  --sand: #1A1D38;
+  --chip: #232A5C;
+
+  --cobalt: #5A7BFF;
+  --indigo: #7B63FF;
+  --orchid: #E070A8;
+  --violet: #8B5CFF;
+}
