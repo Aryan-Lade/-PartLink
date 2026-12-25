@@ -115,7 +115,9 @@ export async function createAndBroadcastRequest(input: {
   photoUrl?: string;
   excludeSellerId?: string;
   autoBroadcast?: boolean;
+  afterHoursMode?: boolean;
 }) {
+  const afterHours = Boolean(input.afterHoursMode);
   const req = await prisma.partRequest.create({
     data: {
       buyerName: input.buyerName,
@@ -132,6 +134,7 @@ export async function createAndBroadcastRequest(input: {
       urgency: input.urgency,
       downtimeCostPerHour: input.downtimeCostPerHour ?? null,
       photoUrl: input.photoUrl ?? null,
+      afterHoursMode: afterHours,
       status: 'SEARCHING',
     },
   });
@@ -149,9 +152,11 @@ export async function createAndBroadcastRequest(input: {
     lat: input.buyerLat,
     lng: input.buyerLng,
     excludeSellerId: input.excludeSellerId,
+    afterHoursMode: afterHours,
   });
 
-  const top12 = results.slice(0, 12);
+  const eligible = afterHours ? results.filter((r) => r.openStatus !== 'CLOSED') : results;
+  const top12 = eligible.slice(0, 12);
   for (let i = 0; i < top12.length; i++) {
     const r = top12[i];
     await prisma.requestOffer.create({
@@ -274,4 +279,95 @@ export async function respondToOffer(
   });
 
   return { ok: true, status: offer.status, requestId: offer.requestId };
+}
+
+/**
+ * Escalates an unanswered after-hours request past a sleeping stores in-charge
+ * to a pre-authorized Night-Shift Gate Bin / Duty Supervisor and issues a one-time Gate Pass.
+ */
+export async function triggerNightGateEscalation(requestId: string) {
+  const now = new Date();
+  const gatePassCode = `GATE-${String(1000 + (Date.now() % 9000))}`;
+
+  const result = await prisma.$transaction(async (tx) => {
+    const req = await tx.partRequest.findUnique({
+      where: { id: requestId },
+      include: { offers: { include: { seller: true }, orderBy: { rank: 'asc' } } },
+    });
+    if (!req) throw new Error('Request not found');
+    if (req.chosenOfferId && req.gatePassCode) {
+      return { req, offer: req.offers.find((o) => o.id === req.chosenOfferId) ?? null };
+    }
+
+    const candidate =
+      req.offers.find((o) => o.seller.nightBinReady) ||
+      req.offers.find((o) => o.seller.open24x7) ||
+      req.offers[0];
+
+    if (!candidate) {
+      throw new Error('No night-shift supplier available for gate escalation');
+    }
+
+    const reservedUntil = new Date(now.getTime() + scaledMs(45));
+
+    await tx.requestOffer.update({
+      where: { id: candidate.id },
+      data: { status: 'ACCEPTED', respondedAt: now, reservedUntil },
+    });
+
+    await tx.requestOffer.updateMany({
+      where: { requestId: req.id, id: { not: candidate.id }, status: { in: ['PENDING', 'ALERTED'] } },
+      data: { status: 'EXPIRED' },
+    });
+
+    const updatedReq = await tx.partRequest.update({
+      where: { id: req.id },
+      data: {
+        status: 'CONFIRMED',
+        chosenOfferId: candidate.id,
+        confirmedAt: now,
+        afterHoursMode: true,
+        gatePassCode,
+        settlementMode: 'MONDAY_CHALAN',
+      },
+    });
+
+    await tx.requestEvent.create({
+      data: {
+        requestId: req.id,
+        type: 'NIGHT_GATE_RELEASE',
+        payload: JSON.stringify({
+          offerId: candidate.id,
+          sellerId: candidate.sellerId,
+          gatePassCode,
+          settlementMode: 'MONDAY_CHALAN',
+          supervisor: candidate.seller.nightSupervisorName,
+        }),
+      },
+    });
+
+    return { req: updatedReq, offer: candidate };
+  });
+
+  const timer = escalationTimers.get(requestId);
+  if (timer) {
+    clearTimeout(timer);
+    escalationTimers.delete(requestId);
+  }
+
+  eventBus.publish(`request:${requestId}`, {
+    type: 'NIGHT_GATE_RELEASE',
+    requestId,
+    status: 'CONFIRMED',
+    at: now.toISOString(),
+    data: { gatePassCode, settlementMode: 'MONDAY_CHALAN' },
+  });
+
+  return {
+    ok: true,
+    requestId,
+    gatePassCode: result.req.gatePassCode ?? gatePassCode,
+    settlementMode: 'MONDAY_CHALAN',
+    offerId: result.offer?.id,
+  };
 }

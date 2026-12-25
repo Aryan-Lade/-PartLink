@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Clock, MapPin, Phone, RefreshCw, ShieldCheck } from 'lucide-react';
-import type { SearchResponseDTO, SearchResultDTO } from '@partlink/shared';
+import { toast } from 'sonner';
+import { AlertTriangle, Clock, Lock, MapPin, MoonStar, Phone, RefreshCw, ShieldCheck } from 'lucide-react';
+import type { PartRequestDTO, SearchResponseDTO, SearchResultDTO } from '@partlink/shared';
 import { apiFetch } from '../lib/api';
+import { useUiStore } from '../store/ui';
 import { HardCard } from '../components/brand/HardCard';
 import { MonoLabel } from '../components/brand/MonoLabel';
 import { PillButton } from '../components/brand/PillButton';
@@ -14,8 +16,14 @@ import { Sticker } from '../components/brand/Sticker';
 export function Results() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const { afterHoursMode: storeAfterHours } = useUiStore();
   const [radarDone, setRadarDone] = useState(false);
+  const [broadcasting, setBroadcasting] = useState(false);
   const [tab, setTab] = useState<'ALL' | 'FACTORY' | 'DEALER' | 'REPAIR_SHOP'>('ALL');
+
+  const paramAfterHours = params.get('afterHoursMode');
+  const afterHoursMode =
+    paramAfterHours !== null ? paramAfterHours === 'true' : storeAfterHours;
 
   useEffect(() => {
     const t = setTimeout(() => setRadarDone(true), 1200);
@@ -30,6 +38,7 @@ export function Results() {
     urgency: params.get('urgency') || 'LINE_DOWN',
     lat: Number(params.get('lat') || 21.099),
     lng: Number(params.get('lng') || 78.981),
+    afterHoursMode,
   };
 
   const { data, isLoading, isError, error, refetch } = useQuery({
@@ -85,14 +94,64 @@ export function Results() {
   const allResults: SearchResultDTO[] = data?.top ?? [];
   const filtered =
     tab === 'ALL' ? allResults : allResults.filter((r) => r.sellerType === tab);
+  const openCount = filtered.filter((r) => r.openStatus !== 'CLOSED').length;
+
+  const handleBroadcastTop3 = async () => {
+    setBroadcasting(true);
+    try {
+      const created = await apiFetch<PartRequestDTO>('/requests', {
+        method: 'POST',
+        body: JSON.stringify({
+          buyerName: params.get('buyerName') || 'Rajesh Sharma',
+          buyerFactory: params.get('buyerFactory') || 'Sharma Auto Components',
+          buyerPhone: params.get('buyerPhone') || '9823011001',
+          buyerArea: params.get('area') || 'HINGNA',
+          buyerLat: body.lat,
+          buyerLng: body.lng,
+          partText: body.partText,
+          partNo: body.partNo,
+          brand: body.brand,
+          qty: body.qty,
+          urgency: body.urgency,
+          downtimeCostPerHour: Number(params.get('downtimeCost') || 7800),
+          autoBroadcast: true,
+          afterHoursMode,
+        }),
+      });
+      toast.success(
+        afterHoursMode
+          ? 'Broadcasted to top 24×7 Night-Shift plants (closed dealers skipped)!'
+          : 'Broadcasted to top 3 suppliers!',
+      );
+      navigate(`/track/${created.id}`);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Failed to broadcast request');
+    } finally {
+      setBroadcasting(false);
+    }
+  };
 
   return (
     <div className="space-y-6 pb-16">
       <div>
-        <Sticker>MATCHES FOUND</Sticker>
+        <div className="flex flex-wrap items-center gap-2">
+          <Sticker>MATCHES FOUND</Sticker>
+          {afterHoursMode && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-warning text-ink border-2 border-ink font-mono text-xs font-bold uppercase">
+              <MoonStar className="h-3.5 w-3.5" /> 11 PM SUNDAY MODE
+            </span>
+          )}
+        </div>
         <h1 className="font-display font-extrabold text-3xl md:text-5xl mt-3">
-          {filtered.length} sources for {body.partText}
+          {afterHoursMode
+            ? `${openCount} night-shift sources for ${body.partText}`
+            : `${filtered.length} sources for ${body.partText}`}
         </h1>
+        {afterHoursMode && (
+          <p className="text-sm text-ink-soft mt-2">
+            Dealers closed at 11 PM Sunday — PartLink prioritized {openCount} open 24×7 Night-Shift factories &amp; On-Call repair shops with emergency Gate-Bin stock.
+          </p>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-2">
@@ -154,66 +213,100 @@ export function Results() {
       )}
 
       <div className="space-y-4">
-        {filtered.map((r, i) => (
-          <HardCard
-            key={r.inventoryItemId}
-            tone={i === 0 ? 'lavender' : 'surface'}
-            className="relative"
-          >
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <div className="flex items-center gap-3">
-                  <span className="font-display font-extrabold text-3xl text-cobalt">
-                    {String(i + 1).padStart(2, '0')}
-                  </span>
-                  <div>
-                    <h3 className="font-display font-bold text-xl">{r.displayName}</h3>
-                    <MonoLabel>
-                      {r.partName} {r.rawPartNo ? `· ${r.rawPartNo}` : ''}
-                    </MonoLabel>
+        {filtered.map((r, i) => {
+          const isClosed = r.openStatus === 'CLOSED';
+          return (
+            <HardCard
+              key={r.inventoryItemId}
+              tone={isClosed ? 'surface' : i === 0 ? 'lavender' : 'surface'}
+              className={`relative ${isClosed ? 'opacity-65' : ''}`}
+            >
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-display font-extrabold text-3xl text-cobalt">
+                      {String(i + 1).padStart(2, '0')}
+                    </span>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-display font-bold text-xl">{r.displayName}</h3>
+                        {r.openStatus === 'NIGHT_SHIFT' && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-success/20 text-success border border-success/40 font-mono text-[10px] font-bold uppercase">
+                            24×7 NIGHT SHIFT
+                          </span>
+                        )}
+                        {r.nightBinReady && afterHoursMode && !isClosed && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-indigo text-white font-mono text-[10px] font-bold uppercase">
+                            GATE BIN READY
+                          </span>
+                        )}
+                        {r.openStatus === 'ON_CALL' && (
+                          <span className="px-2.5 py-0.5 rounded-full bg-warning/25 text-ink border border-ink/20 font-mono text-[10px] font-bold uppercase">
+                            ON-CALL MECHANIC
+                          </span>
+                        )}
+                        {isClosed && (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-danger/15 text-danger border border-danger/30 font-mono text-[10px] font-bold uppercase">
+                            <Lock className="h-3 w-3" /> CLOSED · OPENS MON 9 AM
+                          </span>
+                        )}
+                      </div>
+                      <MonoLabel>
+                        {r.partName} {r.rawPartNo ? `· ${r.rawPartNo}` : ''}
+                      </MonoLabel>
+                    </div>
+                  </div>
+                  <p className="text-sm text-ink-soft mt-2">{r.whyText}</p>
+                  <div className="flex flex-wrap gap-2 mt-3">
+                    <StatChip>
+                      <MapPin className="h-3.5 w-3.5" /> {r.distanceKm} km
+                    </StatChip>
+                    <StatChip>
+                      <Clock className="h-3.5 w-3.5" /> ~{r.etaMinutes} min
+                    </StatChip>
+                    <StatChip checked={r.confidenceLabel === 'VERIFIED'}>
+                      <ShieldCheck className="h-3.5 w-3.5" /> {r.confidenceLabel}
+                    </StatChip>
                   </div>
                 </div>
-                <p className="text-sm text-ink-soft mt-2">{r.whyText}</p>
-                <div className="flex flex-wrap gap-2 mt-3">
-                  <StatChip>
-                    <MapPin className="h-3.5 w-3.5" /> {r.distanceKm} km
-                  </StatChip>
-                  <StatChip>
-                    <Clock className="h-3.5 w-3.5" /> ~{r.etaMinutes} min
-                  </StatChip>
-                  <StatChip checked={r.confidenceLabel === 'VERIFIED'}>
-                    <ShieldCheck className="h-3.5 w-3.5" /> {r.confidenceLabel}
-                  </StatChip>
-                </div>
-              </div>
 
-              <div className="flex flex-col items-end gap-2 shrink-0">
-                <div className="font-display font-extrabold text-2xl tabular-nums">
-                  {r.priceEstimate ? `₹${r.priceEstimate}` : 'Quote'}
-                </div>
-                <div className="font-mono text-xs text-muted">
-                  Qty: {r.qtyAvailable ?? 'Unknown'} {r.unit}
-                </div>
-                <div className="flex gap-2 mt-2">
-                  {r.phone && (
-                    <a
-                      href={`tel:${r.phone}`}
-                      className="h-10 px-4 rounded-full border border-violet text-violet text-xs font-semibold inline-flex items-center gap-1.5"
-                    >
-                      <Phone className="h-3.5 w-3.5" /> Call
-                    </a>
-                  )}
+                <div className="flex flex-col items-end gap-2 shrink-0">
+                  <div className="font-display font-extrabold text-2xl tabular-nums">
+                    {r.priceEstimate ? `₹${r.priceEstimate}` : 'Quote'}
+                  </div>
+                  <div className="font-mono text-xs text-muted">
+                    Qty: {r.qtyAvailable ?? 'Unknown'} {r.unit}
+                  </div>
+                  <div className="flex gap-2 mt-2">
+                    {r.phone && !isClosed && (
+                      <a
+                        href={`tel:${r.phone}`}
+                        className="h-10 px-4 rounded-full border border-violet text-violet text-xs font-semibold inline-flex items-center gap-1.5"
+                      >
+                        <Phone className="h-3.5 w-3.5" /> Call
+                      </a>
+                    )}
+                  </div>
                 </div>
               </div>
-            </div>
-          </HardCard>
-        ))}
+            </HardCard>
+          );
+        })}
       </div>
 
-      {filtered.length > 0 && (
+      {openCount > 0 && (
         <div className="sticky bottom-4 z-20">
-          <PillButton variant="primary" showArrow>
-            Request top 3 now
+          <PillButton
+            variant="primary"
+            showArrow
+            disabled={broadcasting}
+            onClick={handleBroadcastTop3}
+          >
+            {broadcasting
+              ? 'Broadcasting...'
+              : afterHoursMode
+                ? 'Broadcast to 24×7 Night-Shift Top 3'
+                : 'Request top 3 now'}
           </PillButton>
         </div>
       )}

@@ -25,6 +25,7 @@ export interface SearchQueryInput {
   lat: number;
   lng: number;
   excludeSellerId?: string;
+  afterHoursMode?: boolean;
 }
 
 interface CandidateRow {
@@ -56,6 +57,10 @@ interface CandidateRow {
     privateMode: boolean;
     trustScore: number;
     avgResponseSec: number;
+    open24x7: boolean;
+    nightBinReady: boolean;
+    nightAutoApproveLimitInr: number;
+    nightSupervisorPhone: string | null;
   };
   signal: number;
   distanceKm: number;
@@ -148,10 +153,12 @@ export async function searchInventory(query: SearchQueryInput): Promise<{
     .sort((a, b) => a - b);
   const medianPrice = prices.length > 0 ? prices[Math.floor(prices.length / 2)] : 0;
 
+  const afterHours = Boolean(query.afterHoursMode);
+
   const scored = candidates.map((c) => {
     const sellerType = c.seller.type as SellerType;
     const etaMinutes = estimateEtaMinutes(c.distanceKm, sellerType);
-    const { score, breakdown, confidenceLabel } = scoreCandidate({
+    const { score: baseScore, breakdown, confidenceLabel } = scoreCandidate({
       signal: c.signal,
       dataQuality: c.item.dataQuality as DataQuality,
       qtyUnknown: c.item.qty === null,
@@ -164,13 +171,38 @@ export async function searchInventory(query: SearchQueryInput): Promise<{
       urgency: query.urgency,
     });
 
-    return { c, etaMinutes, score, breakdown, confidenceLabel };
+    let openStatus: 'OPEN' | 'NIGHT_SHIFT' | 'ON_CALL' | 'CLOSED' = 'OPEN';
+    let score = baseScore;
+    if (afterHours) {
+      if (c.seller.open24x7) {
+        openStatus = 'NIGHT_SHIFT';
+        const withinLimit =
+          c.seller.nightBinReady &&
+          (c.item.priceInr === null || c.item.priceInr <= c.seller.nightAutoApproveLimitInr);
+        score = Math.min(100, baseScore + (withinLimit ? 10 : 5));
+      } else if (sellerType === 'REPAIR_SHOP' && c.seller.nightSupervisorPhone) {
+        openStatus = 'ON_CALL';
+        score = Math.min(100, baseScore + 3);
+      } else {
+        openStatus = 'CLOSED';
+        score = Math.max(1, baseScore - 65);
+      }
+    }
+
+    return { c, etaMinutes, score, breakdown, confidenceLabel, openStatus };
   });
 
-  scored.sort((a, b) => b.score - a.score);
+  scored.sort((a, b) => {
+    if (afterHours) {
+      const aClosed = a.openStatus === 'CLOSED' ? 1 : 0;
+      const bClosed = b.openStatus === 'CLOSED' ? 1 : 0;
+      if (aClosed !== bClosed) return aClosed - bClosed;
+    }
+    return b.score - a.score;
+  });
 
   const results: SearchResultDTO[] = scored.map((s, idx) => {
-    const { c, etaMinutes, score, breakdown, confidenceLabel } = s;
+    const { c, etaMinutes, score, breakdown, confidenceLabel, openStatus } = s;
     const area = c.seller.area as MidcArea;
     const areaLabel = AREA_CENTERS[area]?.label ?? c.seller.area;
     const isPrivate = c.seller.privateMode;
@@ -187,6 +219,15 @@ export async function searchInventory(query: SearchQueryInput): Promise<{
       avgResponseSec: c.seller.avgResponseSec,
       breakdown,
     });
+
+    const nightPrefix =
+      openStatus === 'CLOSED'
+        ? 'CLOSED (Sunday 11 PM · Opens Mon 9 AM) — '
+        : openStatus === 'NIGHT_SHIFT' && c.seller.nightBinReady
+          ? '24×7 Night-Shift Gate Bin Ready · '
+          : openStatus === 'ON_CALL'
+            ? 'On-Call Night Mechanic Available · '
+            : '';
 
     return {
       inventoryItemId: c.item.id,
@@ -217,8 +258,11 @@ export async function searchInventory(query: SearchQueryInput): Promise<{
       trustScore: c.seller.trustScore,
       score,
       breakdown,
-      whyText,
+      whyText: `${nightPrefix}${whyText}`,
       chips,
+      openStatus,
+      nightBinReady: c.seller.nightBinReady,
+      nightAutoApproveLimitInr: c.seller.nightAutoApproveLimitInr,
     };
   });
 

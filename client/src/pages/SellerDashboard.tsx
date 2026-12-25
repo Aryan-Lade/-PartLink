@@ -21,11 +21,12 @@ interface SellerOffer {
     partText: string;
     qty: number;
     urgency: string;
+    afterHoursMode?: boolean;
   };
 }
 
 export function SellerDashboard() {
-  const { activeSellerId } = useUiStore();
+  const { activeSellerId, afterHoursMode } = useUiStore();
   const qc = useQueryClient();
 
   const { data: offers = [] } = useQuery({
@@ -41,6 +42,18 @@ export function SellerDashboard() {
         body: JSON.stringify({ response }),
       });
       toast.success(`Offer ${response.toLowerCase()}ed`);
+      qc.invalidateQueries({ queryKey: ['seller-offers', activeSellerId] });
+    } catch (e) {
+      toast.error((e as Error).message);
+    }
+  };
+
+  const releaseGateBin = async (requestId: string) => {
+    try {
+      const res = await apiFetch<{ gatePassCode: string }>(`/requests/${requestId}/night-escalate`, {
+        method: 'POST',
+      });
+      toast.success(`Gate Pass ${res.gatePassCode} issued for Night Guard release!`);
       qc.invalidateQueries({ queryKey: ['seller-offers', activeSellerId] });
     } catch (e) {
       toast.error((e as Error).message);
@@ -69,7 +82,14 @@ export function SellerDashboard() {
             <HardCard key={o.id} tone={o.request.urgency === 'LINE_DOWN' ? 'pink' : 'surface'}>
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
-                  <StatChip live>{o.request.urgency}</StatChip>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatChip live>{o.request.urgency}</StatChip>
+                    {(o.request.afterHoursMode || afterHoursMode) && (
+                      <span className="px-2.5 py-0.5 rounded-full bg-warning text-ink border border-ink font-mono text-[10px] font-bold uppercase">
+                        11 PM NIGHT SHIFT · GATE BIN
+                      </span>
+                    )}
+                  </div>
                   <h3 className="font-display font-bold text-2xl mt-2">
                     {o.request.qty}x {o.request.partText}
                   </h3>
@@ -83,6 +103,11 @@ export function SellerDashboard() {
                     <PillButton variant="primary" onClick={() => respond(o.id, 'ACCEPT')}>
                       Accept
                     </PillButton>
+                    {(o.request.afterHoursMode || afterHoursMode) && (
+                      <PillButton variant="secondary" onClick={() => releaseGateBin(o.requestId)}>
+                        Release via Gate Pass
+                      </PillButton>
+                    )}
                     <PillButton variant="secondary" onClick={() => respond(o.id, 'CALL_ME')}>
                       Call me
                     </PillButton>

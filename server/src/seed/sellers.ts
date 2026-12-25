@@ -350,8 +350,30 @@ const SELLERS: SeedSellerInput[] = [
 
 export async function seedSellers() {
   const created = [];
-  for (const s of SELLERS) {
+  for (let idx = 0; idx < SELLERS.length; idx++) {
+    const s = SELLERS[idx];
     const center = AREA_CENTERS[s.area];
+    const isFactory = s.type === 'FACTORY';
+    const isRepair = s.type === 'REPAIR_SHOP';
+    const open24x7 =
+      s.id === 'seller-butibori-factory' ||
+      s.id === 'seller-sharma-auto' ||
+      (isFactory && idx % 3 !== 0);
+    const nightBinReady =
+      s.id === 'seller-butibori-factory' ||
+      s.id === 'seller-sharma-auto' ||
+      (open24x7 && idx % 2 === 0);
+    const nightAutoApproveLimitInr = nightBinReady ? 2500 : 0;
+    const nightSupervisorName =
+      open24x7
+        ? s.id === 'seller-butibori-factory'
+          ? 'Sanjay Kulkarni (Night-Shift Lead)'
+          : `Shift Supervisor (${s.name.split(' ')[0]})`
+        : isRepair && idx % 2 === 1
+          ? `On-Call Mechanic (${s.name.split(' ')[0]})`
+          : null;
+    const nightSupervisorPhone = nightSupervisorName ? `98239${s.phone.slice(5)}` : null;
+
     const row = await prisma.seller.create({
       data: {
         ...(s.id ? { id: s.id } : {}),
@@ -370,6 +392,11 @@ export async function seedSellers() {
         avgResponseSec: s.avgResponseSec,
         fillRate: s.fillRate,
         stockAccuracy: s.stockAccuracy,
+        open24x7,
+        nightBinReady,
+        nightAutoApproveLimitInr,
+        nightSupervisorName,
+        nightSupervisorPhone,
       },
     });
     created.push(row);

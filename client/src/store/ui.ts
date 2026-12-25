@@ -7,12 +7,17 @@ interface UiState {
   activeSellerId: string;
   activeRequestId: string | null;
   demoRunning: boolean;
+  demoScenario: 'STANDARD' | 'TWIST_S1';
+  afterHoursMode: boolean;
   sidebarCollapsed: boolean;
   toggleTheme: () => void;
   setLang: (lang: 'en' | 'hi') => void;
   setActiveSellerId: (id: string) => void;
   setActiveRequestId: (id: string | null) => void;
   setDemoRunning: (running: boolean) => void;
+  setDemoScenario: (scenario: 'STANDARD' | 'TWIST_S1') => void;
+  toggleAfterHoursMode: () => void;
+  setAfterHoursMode: (val: boolean) => void;
   toggleSidebar: () => void;
 }
 
@@ -22,6 +27,9 @@ export const useUiStore = create<UiState>((set) => ({
   activeSellerId: 'seller-butibori-factory',
   activeRequestId: null,
   demoRunning: false,
+  demoScenario: 'STANDARD',
+  afterHoursMode:
+    typeof window !== 'undefined' && localStorage.getItem('partlink.afterHours') === 'true',
   sidebarCollapsed:
     typeof window !== 'undefined' && localStorage.getItem('partlink.sidebarCollapsed') === 'true',
   toggleTheme: () =>
@@ -37,6 +45,21 @@ export const useUiStore = create<UiState>((set) => ({
   setActiveSellerId: (activeSellerId) => set({ activeSellerId }),
   setActiveRequestId: (activeRequestId) => set({ activeRequestId }),
   setDemoRunning: (demoRunning) => set({ demoRunning }),
+  setDemoScenario: (demoScenario) => set({ demoScenario }),
+  toggleAfterHoursMode: () =>
+    set((s) => {
+      const next = !s.afterHoursMode;
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('partlink.afterHours', String(next));
+      }
+      return { afterHoursMode: next };
+    }),
+  setAfterHoursMode: (afterHoursMode) => {
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('partlink.afterHours', String(afterHoursMode));
+    }
+    set({ afterHoursMode });
+  },
   toggleSidebar: () =>
     set((s) => {
       const next = !s.sidebarCollapsed;

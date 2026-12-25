@@ -6,6 +6,7 @@ import { MonoLabel } from '../components/brand/MonoLabel';
 import { PillButton } from '../components/brand/PillButton';
 import { ScriptNote } from '../components/brand/ScriptNote';
 import { Sticker } from '../components/brand/Sticker';
+import { useUiStore } from '../store/ui';
 
 const EXAMPLE_PARTS = [
   { label: '6205-2RS Ball Bearing', partText: '6205-2RS ball bearing', partNo: '6205-2RS', brand: 'SKF' },
@@ -22,6 +23,7 @@ const EXAMPLE_PARTS = [
 
 export function NewRequest() {
   const navigate = useNavigate();
+  const { afterHoursMode, setAfterHoursMode } = useUiStore();
   const [partText, setPartText] = useState('6205-2RS ball bearing');
   const [partNo, setPartNo] = useState('6205-2RS');
   const [brand, setBrand] = useState('SKF');
@@ -49,6 +51,7 @@ export function NewRequest() {
       buyerFactory,
       buyerName,
       buyerPhone,
+      afterHoursMode: String(afterHoursMode),
     });
     navigate(`/results?${params.toString()}`);
   };
@@ -155,6 +158,35 @@ export function NewRequest() {
                 </option>
               ))}
             </select>
+          </div>
+          <div className="md:col-span-2 pt-2">
+            <button
+              type="button"
+              onClick={() => setAfterHoursMode(!afterHoursMode)}
+              className={`w-full p-4 rounded-2xl border-2 text-left transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                afterHoursMode
+                  ? 'bg-warning/20 border-ink'
+                  : 'bg-surface border-line hover:border-ink/40'
+              }`}
+            >
+              <div>
+                <div className="font-display font-bold text-base">
+                  Sunday 11 PM / After-Hours Mode (Twist S1)
+                </div>
+                <p className="text-xs text-ink-soft mt-0.5">
+                  Dealers closed &amp; stores in-charge asleep — prioritize 24×7 Night-Shift factories with emergency Gate-Bin spares.
+                </p>
+              </div>
+              <span
+                className={`shrink-0 px-3.5 py-1.5 rounded-full font-mono text-xs font-bold uppercase border ${
+                  afterHoursMode
+                    ? 'bg-cta-bg text-cta-fg border-cta-bg'
+                    : 'bg-sand text-ink-soft border-line'
+                }`}
+              >
+                {afterHoursMode ? 'ACTIVE' : 'OFF'}
+              </span>
+            </button>
           </div>
         </div>
       </HardCard>

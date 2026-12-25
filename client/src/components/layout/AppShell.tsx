@@ -13,6 +13,7 @@ import {
   LogOut,
   MessageCircle,
   Moon,
+  MoonStar,
   Package,
   PanelLeftClose,
   PanelLeftOpen,
@@ -60,6 +61,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     setActiveSellerId,
     demoRunning,
     setDemoRunning,
+    afterHoursMode,
+    toggleAfterHoursMode,
     sidebarCollapsed,
     toggleSidebar,
   } = useUiStore();
@@ -229,6 +232,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <div className="flex items-center gap-2 md:gap-3">
             <button
+              type="button"
+              onClick={toggleAfterHoursMode}
+              aria-pressed={afterHoursMode}
+              aria-label="Toggle Sunday 11 PM Night-Shift Mode"
+              title="Twist S1: Sunday 11 PM Mode — Dealers closed & Stores In-Charge asleep"
+              className={cn(
+                'h-10 px-3 rounded-full border text-xs font-mono font-bold inline-flex items-center gap-1.5 transition-colors',
+                afterHoursMode
+                  ? 'bg-warning text-ink border-ink shadow-[2px_2px_0_0_var(--ink)]'
+                  : 'bg-surface text-ink-soft border-line hover:text-ink',
+              )}
+            >
+              <MoonStar className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+              <span className="hidden sm:inline">{afterHoursMode ? '11 PM Sun ON' : '11 PM Sun'}</span>
+            </button>
+            <button
               aria-label="Notifications"
               className="h-10 w-10 rounded-full border border-line bg-surface flex items-center justify-center text-ink-soft hover:text-ink"
             >
@@ -292,16 +311,27 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </header>
 
         {/* Status Banner */}
-        {bannerOpen && (
-          <div className="bg-success/15 border-b border-success/30 px-4 md:px-10 py-2.5 flex items-center justify-between text-xs md:text-sm font-medium text-ink">
-            <span>✓ Pilot live: 23 sellers across 4 MIDC areas are online.</span>
-            <button
-              onClick={() => setBannerOpen(false)}
-              aria-label="Dismiss banner"
-              className="p-1 hover:bg-success/20 rounded-full"
-            >
-              <X className="h-4 w-4" strokeWidth={1.75} />
-            </button>
+        {(bannerOpen || afterHoursMode) && (
+          <div
+            className={cn(
+              'border-b px-4 md:px-10 py-2.5 flex items-center justify-between text-xs md:text-sm font-medium text-ink',
+              afterHoursMode ? 'bg-warning/20 border-warning/40' : 'bg-success/15 border-success/30',
+            )}
+          >
+            <span>
+              {afterHoursMode
+                ? '☾ Sunday 11 PM Mode (Twist S1): Dealers are closed · Prioritizing 24×7 Night-Shift Factories & Gate-Bin Spares.'
+                : '✓ Pilot live: 23 sellers across 4 MIDC areas are online.'}
+            </span>
+            {!afterHoursMode && (
+              <button
+                onClick={() => setBannerOpen(false)}
+                aria-label="Dismiss banner"
+                className="p-1 hover:bg-success/20 rounded-full"
+              >
+                <X className="h-4 w-4" strokeWidth={1.75} />
+              </button>
+            )}
           </div>
         )}
 

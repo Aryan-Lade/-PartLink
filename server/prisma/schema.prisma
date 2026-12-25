@@ -21,11 +21,16 @@ model Seller {
   verified       Boolean         @default(false)
   privateMode    Boolean         @default(true)
   trustScore     Float           @default(50)
-  avgResponseSec Int             @default(900)
-  fillRate       Float           @default(0.5)
-  stockAccuracy  Float           @default(0.5)
-  completedCount Int             @default(0)
-  createdAt      DateTime        @default(now())
+  avgResponseSec           Int             @default(900)
+  fillRate                 Float           @default(0.5)
+  stockAccuracy            Float           @default(0.5)
+  completedCount           Int             @default(0)
+  open24x7                 Boolean         @default(false)
+  nightBinReady            Boolean         @default(false)
+  nightAutoApproveLimitInr Int             @default(0)
+  nightSupervisorName      String?
+  nightSupervisorPhone     String?
+  createdAt                DateTime        @default(now())
   inventory      InventoryItem[]
   offers         RequestOffer[]
 
@@ -104,6 +109,9 @@ model PartRequest {
   isDemo              Boolean        @default(false)
   status              String         @default("SEARCHING")
   chosenOfferId       String?
+  afterHoursMode      Boolean        @default(false)
+  gatePassCode        String?
+  settlementMode      String         @default("IMMEDIATE")
   createdAt           DateTime       @default(now())
   confirmedAt         DateTime?
   deliveredAt         DateTime?

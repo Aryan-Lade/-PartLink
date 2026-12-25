@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { CreateRequestSchema, OfferRespondSchema } from '@partlink/shared';
 import { prisma } from '../db';
-import { createAndBroadcastRequest, respondToOffer } from '../services/broadcast';
+import { createAndBroadcastRequest, respondToOffer, triggerNightGateEscalation } from '../services/broadcast';
 import { eventBus } from '../services/eventBus';
 
 export const requestsRouter = Router();
@@ -48,6 +48,15 @@ requestsRouter.post('/', async (req, res, next) => {
     }
     const created = await createAndBroadcastRequest(parsed.data);
     res.status(201).json(created);
+  } catch (err) {
+    next(err);
+  }
+});
+
+requestsRouter.post('/:id/night-escalate', async (req, res, next) => {
+  try {
+    const out = await triggerNightGateEscalation(req.params.id);
+    res.json(out);
   } catch (err) {
     next(err);
   }

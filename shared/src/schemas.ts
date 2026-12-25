@@ -15,6 +15,7 @@ export const SearchQuerySchema = z.object({
   lat: z.coerce.number().min(-90).max(90).default(21.099),
   lng: z.coerce.number().min(-180).max(180).default(78.981),
   excludeSellerId: z.string().optional(),
+  afterHoursMode: z.boolean().optional().default(false),
 });
 
 export const CreateRequestSchema = z.object({
@@ -34,6 +35,7 @@ export const CreateRequestSchema = z.object({
   photoUrl: z.string().optional(),
   excludeSellerId: z.string().optional(),
   autoBroadcast: z.boolean().default(true),
+  afterHoursMode: z.boolean().optional().default(false),
 });
 
 export const OfferRespondSchema = z.object({

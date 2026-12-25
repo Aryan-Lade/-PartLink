@@ -12,7 +12,7 @@ import { useUiStore } from '../store/ui';
 export function Home() {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { setDemoRunning } = useUiStore();
+  const { setDemoRunning, setDemoScenario, setAfterHoursMode } = useUiStore();
 
   return (
     <div className="space-y-10 pb-8">
@@ -133,9 +133,27 @@ export function Home() {
           <h3 className="font-display font-extrabold text-2xl mt-2">
             Watch the 2-minute live demo
           </h3>
-          <div className="mt-4">
-            <PillButton variant="primary" showArrow onClick={() => setDemoRunning(true)}>
+          <div className="mt-4 flex flex-col sm:flex-row gap-3">
+            <PillButton
+              variant="primary"
+              showArrow
+              onClick={() => {
+                setDemoScenario('STANDARD');
+                setAfterHoursMode(false);
+                setDemoRunning(true);
+              }}
+            >
               Run Demo
+            </PillButton>
+            <PillButton
+              variant="secondary"
+              onClick={() => {
+                setDemoScenario('TWIST_S1');
+                setAfterHoursMode(true);
+                setDemoRunning(true);
+              }}
+            >
+              Twist S1: 11 PM Sun
             </PillButton>
           </div>
         </HardCard>

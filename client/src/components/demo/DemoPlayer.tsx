@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import {
   ChevronLeft,
   ChevronRight,
+  MoonStar,
   Pause,
   Play,
   RotateCcw,
@@ -26,7 +27,7 @@ interface DemoStep {
   badge: string;
 }
 
-const DEMO_STEPS: DemoStep[] = [
+const STANDARD_STEPS: DemoStep[] = [
   {
     title: '01 · Line-Down Emergency',
     subtitle: 'Sharma Auto Components · MIDC Hingna',
@@ -77,30 +78,94 @@ const DEMO_STEPS: DemoStep[] = [
   },
 ];
 
+const TWIST_S1_STEPS: DemoStep[] = [
+  {
+    title: '01 · Sunday 11 PM Line-Down',
+    subtitle: 'Dealers Closed · Stores In-Charge Asleep',
+    narration:
+      'Twist S1: It is 11 PM on a Sunday in MIDC Hingna. Dealers are closed and stores managers are asleep. We enable Sunday 11 PM Mode.',
+    durationSec: 16,
+    badge: 'SUNDAY 11 PM',
+  },
+  {
+    title: '02 · Closed Dealers Filtered Out',
+    subtitle: '24×7 Night-Shift Factories Ranked #1',
+    narration:
+      'PartLink marks closed retail dealers as CLOSED (Opens Mon 9 AM) and surfaces 24×7 running factories with Gate-Bin spares.',
+    durationSec: 18,
+    badge: 'GATE BIN READY',
+  },
+  {
+    title: '03 · Broadcast · Stores Lead Asleep',
+    subtitle: 'Wave 1 skips closed shutters',
+    narration:
+      'Alert routes only to 24×7 Night-Shift plants. When the primary stores in-charge does not reply at 11 PM, we escalate.',
+    durationSec: 18,
+    badge: 'STORES ASLEEP',
+  },
+  {
+    title: '04 · Night Gate Pass PIN Issued',
+    subtitle: 'Auto-Escalate -> Guard Release + Mon Chalan',
+    narration:
+      'PartLink bypasses the sleeping stores manager—issuing a one-time Gate Pass PIN to the night-shift guard with Monday 9 AM auto-chalan!',
+    durationSec: 18,
+    badge: 'GATE PASS + CHALAN',
+  },
+  {
+    title: '05 · Midnight Rider Dispatched',
+    subtitle: 'Gate Release -> En Route to Hingna',
+    narration:
+      'Security verifies the Gate Pass PIN, releases the 6205-2RS bearing from the emergency bin, and dispatches the midnight rider.',
+    durationSec: 18,
+    badge: 'MIDNIGHT DISPATCH',
+  },
+  {
+    title: '06 · Line Restarted Before Midnight',
+    subtitle: 'Zero Wait Until Monday Morning',
+    narration:
+      'Sharma Auto restarts the line on Sunday night without waiting for Monday 9 AM! Downtime saved automatically reconciles on Monday.',
+    durationSec: 20,
+    badge: 'SAVED ON SUNDAY NIGHT',
+  },
+];
+
 export function DemoPlayer() {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const { demoRunning, setDemoRunning, setActiveSellerId, setActiveRequestId } = useUiStore();
+  const {
+    demoRunning,
+    demoScenario,
+    setDemoRunning,
+    setDemoScenario,
+    setAfterHoursMode,
+    setActiveSellerId,
+    setActiveRequestId,
+  } = useUiStore();
+
+  const steps = demoScenario === 'TWIST_S1' ? TWIST_S1_STEPS : STANDARD_STEPS;
 
   const [stepIdx, setStepIdx] = useState(0);
   const [paused, setPaused] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(DEMO_STEPS[0].durationSec);
+  const [secondsLeft, setSecondsLeft] = useState(steps[0].durationSec);
 
   const demoRequestIdRef = useRef<string | null>(null);
   const demoOfferIdRef = useRef<string | null>(null);
   const mountedRunIdRef = useRef(0);
 
   const runStepAction = useCallback(
-    async (idx: number, runId: number) => {
+    async (idx: number, runId: number, scenario: 'STANDARD' | 'TWIST_S1') => {
+      const isTwist = scenario === 'TWIST_S1';
       setBusy(true);
       try {
         if (idx === 0) {
           demoRequestIdRef.current = null;
           demoOfferIdRef.current = null;
+          setAfterHoursMode(isTwist);
           setActiveSellerId('seller-sharma-auto');
           navigate('/new-request');
         } else if (idx === 1) {
+          setAfterHoursMode(isTwist);
           const params = new URLSearchParams({
             partText: '6205-2RS ball bearing',
             partNo: '6205-2RS',
@@ -110,6 +175,7 @@ export function DemoPlayer() {
             area: 'HINGNA',
             lat: '21.099',
             lng: '78.981',
+            afterHoursMode: String(isTwist),
           });
           navigate(`/results?${params.toString()}`);
         } else if (idx === 2) {
@@ -129,6 +195,7 @@ export function DemoPlayer() {
               urgency: 'LINE_DOWN',
               downtimeCostPerHour: 7800,
               autoBroadcast: true,
+              afterHoursMode: isTwist,
             }),
           });
           if (mountedRunIdRef.current !== runId) return;
@@ -140,20 +207,40 @@ export function DemoPlayer() {
           setActiveRequestId(created.id);
           setActiveSellerId(preferredOffer?.sellerId || 'seller-butibori-factory');
           await qc.invalidateQueries({ queryKey: ['seller-offers'] });
-          navigate('/seller');
-          toast.info('Broadcast sent to top 3 nearby suppliers!');
-        } else if (idx === 3) {
-          if (demoOfferIdRef.current) {
-            await apiFetch(`/offers/${demoOfferIdRef.current}/respond`, {
-              method: 'POST',
-              body: JSON.stringify({ response: 'ACCEPT' }),
-            });
-            await qc.invalidateQueries({ queryKey: ['seller-offers'] });
-            await qc.invalidateQueries({ queryKey: ['request'] });
+          await qc.invalidateQueries({ queryKey: ['request'] });
+          if (isTwist) {
+            navigate(`/track/${created.id}`);
+            toast.info('11 PM Sunday: Broadcasted to 24×7 Night-Shift plants (stores lead asleep)...');
+          } else {
+            navigate('/seller');
+            toast.info('Broadcast sent to top 3 nearby suppliers!');
           }
-          if (mountedRunIdRef.current !== runId) return;
-          toast.success('Seller accepted & locked the 6205-2RS stock!');
-          navigate(demoRequestIdRef.current ? `/track/${demoRequestIdRef.current}` : '/track');
+        } else if (idx === 3) {
+          if (isTwist) {
+            if (demoRequestIdRef.current) {
+              const res = await apiFetch<{ gatePassCode: string }>(
+                `/requests/${demoRequestIdRef.current}/night-escalate`,
+                { method: 'POST' },
+              );
+              await qc.invalidateQueries({ queryKey: ['request'] });
+              await qc.invalidateQueries({ queryKey: ['seller-offers'] });
+              if (mountedRunIdRef.current !== runId) return;
+              toast.success(`Night Gate Pass ${res.gatePassCode} issued · Monday 9 AM Chalan!`);
+            }
+            navigate(demoRequestIdRef.current ? `/track/${demoRequestIdRef.current}` : '/track');
+          } else {
+            if (demoOfferIdRef.current) {
+              await apiFetch(`/offers/${demoOfferIdRef.current}/respond`, {
+                method: 'POST',
+                body: JSON.stringify({ response: 'ACCEPT' }),
+              });
+              await qc.invalidateQueries({ queryKey: ['seller-offers'] });
+              await qc.invalidateQueries({ queryKey: ['request'] });
+            }
+            if (mountedRunIdRef.current !== runId) return;
+            toast.success('Seller accepted & locked the 6205-2RS stock!');
+            navigate(demoRequestIdRef.current ? `/track/${demoRequestIdRef.current}` : '/track');
+          }
         } else if (idx === 4) {
           if (demoRequestIdRef.current) {
             await apiFetch('/deliveries/dispatch', {
@@ -163,7 +250,7 @@ export function DemoPlayer() {
             await qc.invalidateQueries({ queryKey: ['request'] });
           }
           if (mountedRunIdRef.current !== runId) return;
-          toast.info('Local Rider dispatched · ~35 min ETA');
+          toast.info(isTwist ? 'Midnight Rider dispatched after Gate Pass scan!' : 'Local Rider dispatched · ~35 min ETA');
           navigate(demoRequestIdRef.current ? `/track/${demoRequestIdRef.current}` : '/track');
         } else if (idx === 5) {
           if (demoRequestIdRef.current) {
@@ -174,7 +261,11 @@ export function DemoPlayer() {
             await qc.invalidateQueries({ queryKey: ['impact'] });
           }
           if (mountedRunIdRef.current !== runId) return;
-          toast.success('Line Restarted! Saved 41 hours (₹3.2 lakh).');
+          toast.success(
+            isTwist
+              ? 'Sunday 11:45 PM Line Restarted! Saved waiting until Monday 9 AM.'
+              : 'Line Restarted! Saved 41 hours (₹3.2 lakh).',
+          );
           confetti({ particleCount: 70, spread: 65, origin: { y: 0.7 } });
           navigate('/impact');
         }
@@ -187,35 +278,41 @@ export function DemoPlayer() {
         }
       }
     },
-    [navigate, qc, setActiveRequestId, setActiveSellerId],
+    [navigate, qc, setActiveRequestId, setActiveSellerId, setAfterHoursMode],
   );
 
   const runStepActionRef = useRef(runStepAction);
   runStepActionRef.current = runStepAction;
 
-  const goToStep = useCallback((nextIdx: number) => {
-    const clamped = Math.max(0, Math.min(DEMO_STEPS.length - 1, nextIdx));
-    mountedRunIdRef.current += 1;
-    const runId = mountedRunIdRef.current;
-    setStepIdx(clamped);
-    setSecondsLeft(DEMO_STEPS[clamped].durationSec);
-    void runStepActionRef.current(clamped, runId);
-  }, []);
+  const goToStep = useCallback(
+    (nextIdx: number, overrideScenario?: 'STANDARD' | 'TWIST_S1') => {
+      const activeScenario = overrideScenario ?? demoScenario;
+      const activeSteps = activeScenario === 'TWIST_S1' ? TWIST_S1_STEPS : STANDARD_STEPS;
+      const clamped = Math.max(0, Math.min(activeSteps.length - 1, nextIdx));
+      mountedRunIdRef.current += 1;
+      const runId = mountedRunIdRef.current;
+      setStepIdx(clamped);
+      setSecondsLeft(activeSteps[clamped].durationSec);
+      void runStepActionRef.current(clamped, runId, activeScenario);
+    },
+    [demoScenario],
+  );
 
   useEffect(() => {
     if (!demoRunning) return;
     mountedRunIdRef.current += 1;
     const runId = mountedRunIdRef.current;
+    const activeSteps = demoScenario === 'TWIST_S1' ? TWIST_S1_STEPS : STANDARD_STEPS;
     setStepIdx(0);
     setPaused(false);
-    setSecondsLeft(DEMO_STEPS[0].durationSec);
-    void runStepActionRef.current(0, runId);
-  }, [demoRunning]);
+    setSecondsLeft(activeSteps[0].durationSec);
+    void runStepActionRef.current(0, runId, demoScenario);
+  }, [demoRunning, demoScenario]);
 
   useEffect(() => {
     if (!demoRunning || paused || busy) return;
     if (secondsLeft <= 0) {
-      if (stepIdx < DEMO_STEPS.length - 1) {
+      if (stepIdx < steps.length - 1) {
         goToStep(stepIdx + 1);
       } else {
         setPaused(true);
@@ -226,30 +323,47 @@ export function DemoPlayer() {
       setSecondsLeft((prev) => Math.max(0, prev - 1));
     }, 1000);
     return () => clearTimeout(timer);
-  }, [demoRunning, paused, busy, secondsLeft, stepIdx, goToStep]);
+  }, [demoRunning, paused, busy, secondsLeft, stepIdx, steps.length, goToStep]);
 
   if (!demoRunning) return null;
 
-  const current = DEMO_STEPS[stepIdx];
-  const pct = Math.round(((stepIdx + 1) / DEMO_STEPS.length) * 100);
+  const current = steps[stepIdx];
+  const pct = Math.round(((stepIdx + 1) / steps.length) * 100);
 
   return (
     <div
       role="region"
       aria-label="2-Minute Live Demo Controller"
-      className="fixed bottom-20 lg:bottom-6 right-4 left-4 lg:left-auto lg:w-[430px] z-50"
+      className="fixed bottom-20 lg:bottom-6 right-4 left-4 lg:left-auto lg:w-[450px] z-50"
     >
       <HardCard tone="surface" size="sm" noHover className="border-2 border-ink shadow-[6px_6px_0_0_var(--ink)]">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5 flex-wrap">
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-indigo text-white font-mono text-[10px] font-bold uppercase tracking-wider">
                 <Sparkles className="h-3 w-3" />
-                STEP {stepIdx + 1}/{DEMO_STEPS.length}
+                STEP {stepIdx + 1}/{steps.length}
               </span>
               <span className="px-2.5 py-0.5 rounded-full bg-sand border border-line font-mono text-[10px] font-bold uppercase text-ink">
                 {current.badge}
               </span>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = demoScenario === 'TWIST_S1' ? 'STANDARD' : 'TWIST_S1';
+                  setDemoScenario(next);
+                  setPaused(false);
+                }}
+                className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-mono text-[10px] font-bold uppercase border transition-colors ${
+                  demoScenario === 'TWIST_S1'
+                    ? 'bg-warning text-ink border-ink'
+                    : 'bg-surface text-ink-soft border-line hover:text-ink'
+                }`}
+                title="Switch between Standard Demo and Twist S1 (Sunday 11 PM)"
+              >
+                <MoonStar className="h-3 w-3" />
+                {demoScenario === 'TWIST_S1' ? 'Twist S1 ON' : 'Try Twist S1'}
+              </button>
             </div>
             <h3 className="font-display font-extrabold text-lg mt-2 leading-tight">
               {current.title}
@@ -303,7 +417,7 @@ export function DemoPlayer() {
           </div>
 
           <div className="flex items-center gap-1.5">
-            {stepIdx === DEMO_STEPS.length - 1 ? (
+            {stepIdx === steps.length - 1 ? (
               <>
                 <button
                   type="button"

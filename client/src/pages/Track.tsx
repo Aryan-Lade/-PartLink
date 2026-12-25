@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Phone, Truck } from 'lucide-react';
+import { toast } from 'sonner';
+import { Check, KeyRound, MoonStar, Phone, ShieldAlert, Truck } from 'lucide-react';
 import type { DeliveryMode, PartRequestDTO } from '@partlink/shared';
 import { apiFetch } from '../lib/api';
 import { HardCard } from '../components/brand/HardCard';
@@ -16,6 +17,7 @@ export function Track() {
   const { id } = useParams();
   const qc = useQueryClient();
   const [elapsed, setElapsed] = useState('00:00:00');
+  const [escalating, setEscalating] = useState(false);
 
   const { data: list } = useQuery({
     queryKey: ['requests-list'],
@@ -77,13 +79,44 @@ export function Track() {
 
   const markRestarted = async () => {
     await apiFetch(`/requests/${req.id}/restart`, { method: 'POST' });
+    toast.success('Line Restarted! Downtime logged.');
     qc.invalidateQueries({ queryKey: ['request', req.id] });
   };
+
+  const triggerNightGateRelease = async () => {
+    setEscalating(true);
+    try {
+      const res = await apiFetch<{ gatePassCode: string }>(`/requests/${req.id}/night-escalate`, {
+        method: 'POST',
+      });
+      toast.success(`Night Gate Pass ${res.gatePassCode} issued! Monday 9 AM Chalan logged.`);
+      qc.invalidateQueries({ queryKey: ['request', req.id] });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'Night gate escalation failed');
+    } finally {
+      setEscalating(false);
+    }
+  };
+
+  const offerSeller = (chosenOffer as unknown as {
+    seller?: { name?: string; phone?: string; nightSupervisorName?: string; nightSupervisorPhone?: string };
+  } | undefined)?.seller;
+  const supplierName = chosenOffer?.sellerName || offerSeller?.name || 'Confirmed Seller';
+  const supplierPhone = chosenOffer?.sellerPhone || offerSeller?.phone;
+  const supervisorName = chosenOffer?.nightSupervisorName || offerSeller?.nightSupervisorName;
+  const supervisorPhone = chosenOffer?.nightSupervisorPhone || offerSeller?.nightSupervisorPhone;
 
   return (
     <div className="space-y-6 pb-10">
       <HardCard tone="lavender" size="hero" noHover>
-        <Sticker>{req.status}</Sticker>
+        <div className="flex flex-wrap items-center gap-2">
+          <Sticker>{req.status}</Sticker>
+          {req.afterHoursMode && (
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-warning text-ink border-2 border-ink font-mono text-xs font-bold uppercase">
+              <MoonStar className="h-3.5 w-3.5" /> SUNDAY 11 PM MODE
+            </span>
+          )}
+        </div>
         <h1 className="font-display font-extrabold text-3xl md:text-5xl mt-4">
           {req.partText} ({req.qty}x)
         </h1>
@@ -118,6 +151,67 @@ export function Track() {
         </div>
       </HardCard>
 
+      {/* Twist S1: Stores In-Charge Asleep Escalation */}
+      {req.status === 'BROADCAST' && (
+        <HardCard tone="pink" noHover>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-1.5 font-mono text-xs font-bold uppercase text-danger">
+                <ShieldAlert className="h-4 w-4" />
+                Stores In-Charge Asleep / Unreachable?
+              </div>
+              <h3 className="font-display font-bold text-xl mt-1">
+                Escalate to 24×7 Night-Shift Gate Bin &amp; Duty Supervisor
+              </h3>
+              <p className="text-xs text-ink-soft mt-1">
+                Bypasses the sleeping stores manager by issuing a one-time Gate Pass PIN to the night-shift plant guard and logging a Monday 9 AM auto-chalan.
+              </p>
+            </div>
+            <div className="shrink-0">
+              <PillButton
+                variant="primary"
+                disabled={escalating}
+                onClick={triggerNightGateRelease}
+              >
+                {escalating ? 'Issuing Gate Pass...' : 'Issue Night Gate Pass'}
+              </PillButton>
+            </div>
+          </div>
+        </HardCard>
+      )}
+
+      {/* Twist S1: Digital Gate Pass + Monday Chalan */}
+      {req.gatePassCode && (
+        <HardCard tone="periwinkle" noHover>
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div>
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-ink text-white font-mono text-xs font-bold uppercase">
+                <KeyRound className="h-3.5 w-3.5" /> DIGITAL GATE PASS · MONDAY 9 AM CHALAN
+              </div>
+              <div className="font-display font-extrabold text-3xl md:text-4xl tracking-wider mt-3">
+                {req.gatePassCode}
+              </div>
+              <p className="text-xs text-ink-soft mt-1">
+                Show this PIN at the supplier security gate for immediate spare release. Stores in-charge reconciles automatically Monday 9:00 AM.
+              </p>
+              {supervisorName && (
+                <div className="mt-2 text-xs font-semibold text-ink">
+                  Night Supervisor: {supervisorName} {supervisorPhone ? `(${supervisorPhone})` : ''}
+                </div>
+              )}
+            </div>
+            {supervisorPhone && (
+              <a
+                href={`tel:${supervisorPhone}`}
+                className="h-11 px-5 rounded-full bg-cta-bg text-cta-fg text-sm font-semibold inline-flex items-center gap-2 shrink-0"
+              >
+                <Phone className="h-4 w-4" /> Call Night Guard
+              </a>
+            )}
+          </div>
+        </HardCard>
+      )}
+
       {req.status === 'CONFIRMED' && (
         <HardCard tone="pink" noHover>
           <MonoLabel className="mb-3">CHOOSE DELIVERY MODE</MonoLabel>
@@ -140,16 +234,16 @@ export function Track() {
           <MonoLabel>CONFIRMED SUPPLIER</MonoLabel>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-2">
             <div>
-              <h3 className="font-display font-bold text-2xl">{chosenOffer.sellerName || 'Confirmed Seller'}</h3>
+              <h3 className="font-display font-bold text-2xl">{supplierName}</h3>
               <div className="flex gap-2 mt-2">
                 <StatChip>{chosenOffer.distanceKm} km away</StatChip>
                 <StatChip checked>ETA {chosenOffer.etaMinutes} min</StatChip>
               </div>
             </div>
-            {chosenOffer.sellerPhone && (
+            {supplierPhone && (
               <a
-                href={`tel:${chosenOffer.sellerPhone}`}
-                className="h-11 px-5 rounded-full bg-ink text-white text-sm font-semibold inline-flex items-center gap-2"
+                href={`tel:${supplierPhone}`}
+                className="h-11 px-5 rounded-full bg-cta-bg text-cta-fg text-sm font-semibold inline-flex items-center gap-2"
               >
                 <Phone className="h-4 w-4" /> Call Seller
               </a>
@@ -158,7 +252,7 @@ export function Track() {
         </HardCard>
       )}
 
-      {req.status === 'DELIVERED' && (
+      {(req.status === 'PICKED_UP' || req.status === 'IN_TRANSIT' || req.status === 'DELIVERED') && (
         <PillButton variant="primary" showArrow onClick={markRestarted}>
           Confirm Line Restarted
         </PillButton>

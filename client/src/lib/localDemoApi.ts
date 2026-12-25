@@ -481,12 +481,45 @@ export async function handleLocalDemoApi<T>(path: string, init?: RequestInit): P
   const body = init?.body && typeof init.body === 'string' ? JSON.parse(init.body) : {};
 
   if (path === '/search' && method === 'POST') {
-    const ranked = DEMO_CATALOG_STOCK.map((item) => ({
-      item,
-      rel: scoreMatch(item, body.partText || '', body.partNo),
-    }))
+    const afterHours = Boolean(body.afterHoursMode);
+    const ranked = DEMO_CATALOG_STOCK.map((item) => {
+      const rel = scoreMatch(item, body.partText || '', body.partNo);
+      let openStatus: 'OPEN' | 'NIGHT_SHIFT' | 'ON_CALL' | 'CLOSED' = 'OPEN';
+      let nightBinReady = false;
+      let score = item.score;
+      let whyText = item.whyText;
+
+      if (afterHours) {
+        if (item.sellerType === 'FACTORY') {
+          openStatus = 'NIGHT_SHIFT';
+          nightBinReady = (item.priceEstimate ?? 0) <= 2500;
+          score = Math.min(100, item.score + (nightBinReady ? 10 : 5));
+          whyText = `24×7 Night-Shift Gate Bin Ready · ${item.whyText}`;
+        } else if (item.sellerType === 'REPAIR_SHOP') {
+          openStatus = 'ON_CALL';
+          score = Math.min(100, item.score + 3);
+          whyText = `On-Call Night Mechanic Available · ${item.whyText}`;
+        } else {
+          openStatus = 'CLOSED';
+          score = Math.max(1, item.score - 65);
+          whyText = `CLOSED (Sunday 11 PM · Opens Mon 9 AM) — ${item.whyText}`;
+        }
+      }
+
+      return {
+        item: { ...item, score, openStatus, nightBinReady, whyText },
+        rel,
+      };
+    })
       .filter((x) => x.rel > 0)
-      .sort((a, b) => b.rel - a.rel || b.item.score - a.item.score)
+      .sort((a, b) => {
+        if (afterHours) {
+          const aClosed = a.item.openStatus === 'CLOSED' ? 1 : 0;
+          const bClosed = b.item.openStatus === 'CLOSED' ? 1 : 0;
+          if (aClosed !== bClosed) return aClosed - bClosed;
+        }
+        return b.rel - a.rel || b.item.score - a.item.score;
+      })
       .map((x) => x.item);
 
     const results = ranked.length > 0 ? ranked : DEMO_CATALOG_STOCK.slice(0, 4);
@@ -573,6 +606,9 @@ export async function handleLocalDemoApi<T>(path: string, init?: RequestInit): P
       qty: Number(body.qty || 2),
       urgency: body.urgency || 'LINE_DOWN',
       downtimeCostPerHour: Number(body.downtimeCostPerHour || 7800),
+      afterHoursMode: Boolean(body.afterHoursMode),
+      gatePassCode: null,
+      settlementMode: 'IMMEDIATE',
       status: 'BROADCAST',
       chosenOfferId: null,
       createdAt,
@@ -585,6 +621,9 @@ export async function handleLocalDemoApi<T>(path: string, init?: RequestInit): P
           sellerType: 'FACTORY',
           sellerArea: 'BUTIBORI',
           sellerPhone: '+91 98230 11004',
+          nightBinReady: true,
+          nightSupervisorName: 'Sanjay Kulkarni (Night-Shift Lead)',
+          nightSupervisorPhone: '+91 98239 11002',
           partName: 'SKF Deep Groove Ball Bearing 6205-2RS',
           rawPartNo: '6205-2RS',
           priceEstimate: 340,
@@ -650,6 +689,27 @@ export async function handleLocalDemoApi<T>(path: string, init?: RequestInit): P
 
   if (path === '/requests' && method === 'GET') {
     return demoRequests as T;
+  }
+
+  if (path.startsWith('/requests/') && path.endsWith('/night-escalate') && method === 'POST') {
+    const id = path.split('/')[2];
+    const gatePassCode = `GATE-${String(1000 + (Date.now() % 9000))}`;
+    demoRequests = demoRequests.map((r) => {
+      if (r.id !== id) return r;
+      const firstOffer = r.offers?.[0];
+      return {
+        ...r,
+        status: 'CONFIRMED',
+        afterHoursMode: true,
+        gatePassCode,
+        settlementMode: 'MONDAY_CHALAN',
+        chosenOfferId: firstOffer?.id ?? r.chosenOfferId,
+        confirmedAt: new Date().toISOString(),
+        offers: r.offers.map((o, idx) => (idx === 0 ? { ...o, status: 'ACCEPTED' } : o)),
+      };
+    });
+    demoOffers = demoOffers.map((o) => (o.requestId === id ? { ...o, status: 'ACCEPTED' } : o));
+    return { ok: true, requestId: id, gatePassCode, settlementMode: 'MONDAY_CHALAN' } as T;
   }
 
   if (path.startsWith('/requests/') && path.endsWith('/restart') && method === 'POST') {

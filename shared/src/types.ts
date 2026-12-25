@@ -27,6 +27,11 @@ export interface SellerDTO {
   avgResponseSec: number;
   fillRate: number;
   stockAccuracy: number;
+  open24x7?: boolean;
+  nightBinReady?: boolean;
+  nightAutoApproveLimitInr?: number;
+  nightSupervisorName?: string | null;
+  nightSupervisorPhone?: string | null;
 }
 
 export interface ScoreBreakdown {
@@ -67,6 +72,9 @@ export interface SearchResultDTO {
   breakdown: ScoreBreakdown;
   whyText: string;
   chips: string[];
+  openStatus?: 'OPEN' | 'NIGHT_SHIFT' | 'ON_CALL' | 'CLOSED';
+  nightBinReady?: boolean;
+  nightAutoApproveLimitInr?: number;
 }
 
 export interface SearchResponseDTO {
@@ -115,6 +123,9 @@ export interface RequestOfferDTO {
   whyText?: string;
   chips?: string[];
   whatsappDeepLink?: string;
+  nightBinReady?: boolean;
+  nightSupervisorName?: string | null;
+  nightSupervisorPhone?: string | null;
 }
 
 export interface PartRequestDTO {
@@ -135,6 +146,9 @@ export interface PartRequestDTO {
   photoUrl?: string | null;
   status: RequestStatus;
   chosenOfferId?: string | null;
+  afterHoursMode?: boolean;
+  gatePassCode?: string | null;
+  settlementMode?: string | null;
   createdAt: string;
   confirmedAt?: string | null;
   deliveredAt?: string | null;
