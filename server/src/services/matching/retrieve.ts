@@ -92,13 +92,16 @@ export async function searchInventory(query: SearchQueryInput): Promise<{
     include: { seller: true },
   });
 
-  // Filter within 60km
-  const nearby = allItems
-    .map((item) => ({
-      item,
-      distanceKm: haversineKm(query.lat, query.lng, item.seller.lat, item.seller.lng),
-    }))
-    .filter((x) => x.distanceKm <= 60);
+  // Compute distances and prefer suppliers within 60km; fall back to all sorted by nearest
+  const allWithDist = allItems.map((item) => ({
+    item,
+    distanceKm: haversineKm(query.lat, query.lng, item.seller.lat, item.seller.lng),
+  }));
+  const within60 = allWithDist.filter((x) => x.distanceKm <= 60);
+  const nearby =
+    within60.length >= 3
+      ? within60
+      : [...allWithDist].sort((a, b) => a.distanceKm - b.distanceKm);
 
   const candidateMap = new Map<string, CandidateRow>();
   const addCandidate = (row: (typeof nearby)[number], signal: number) => {

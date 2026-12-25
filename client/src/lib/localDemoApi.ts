@@ -486,16 +486,31 @@ function scoreMatch(item: SearchResultDTO, queryText: string, queryPartNo?: stri
   return hits;
 }
 
+function haversineKmDemo(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return Number((2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(2));
+}
+
 function runDemoSearch(body: {
   partText?: string;
   partNo?: string;
   qty?: number;
+  lat?: number;
+  lng?: number;
   excludeSellerId?: string;
   afterHoursMode?: boolean;
 }): SearchResultDTO[] {
   const afterHours = Boolean(body.afterHoursMode);
   const excludeId = body.excludeSellerId;
   const minQty = Number(body.qty || 1);
+  const originLat = typeof body.lat === 'number' && !Number.isNaN(body.lat) ? body.lat : 21.099;
+  const originLng = typeof body.lng === 'number' && !Number.isNaN(body.lng) ? body.lng : 78.981;
 
   const customStock: SearchResultDTO[] = demoInventory
     .filter((inv) => !['demo-inv-1', 'demo-inv-2', 'demo-inv-3'].includes(inv.id))
@@ -538,6 +553,8 @@ function runDemoSearch(body: {
   const ranked = pool
     .map((item) => {
       const rel = scoreMatch(item, body.partText || '', body.partNo);
+      const distanceKm = haversineKmDemo(originLat, originLng, item.lat, item.lng);
+      const etaMinutes = Math.max(12, Math.round(distanceKm * 2.2 + 14));
       let openStatus: 'OPEN' | 'NIGHT_SHIFT' | 'ON_CALL' | 'CLOSED' = 'OPEN';
       let nightBinReady = false;
       let score = item.score;
@@ -561,7 +578,7 @@ function runDemoSearch(body: {
       }
 
       return {
-        item: { ...item, score, openStatus, nightBinReady, whyText },
+        item: { ...item, distanceKm, etaMinutes, score, openStatus, nightBinReady, whyText },
         rel,
       };
     })
@@ -572,7 +589,7 @@ function runDemoSearch(body: {
         const bClosed = b.item.openStatus === 'CLOSED' ? 1 : 0;
         if (aClosed !== bClosed) return aClosed - bClosed;
       }
-      return b.rel - a.rel || b.item.score - a.item.score;
+      return b.rel - a.rel || a.item.distanceKm - b.item.distanceKm || b.item.score - a.item.score;
     })
     .map((x) => x.item);
 

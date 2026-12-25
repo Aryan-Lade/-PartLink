@@ -162,6 +162,9 @@ export function Results() {
 
       <div className="flex flex-wrap gap-2">
         <StatChip live>{filtered.length} sources found</StatChip>
+        {params.get('gpsActive') === 'true' && (
+          <StatChip checked>Live GPS · Nearest First</StatChip>
+        )}
         {filtered[0] && (
           <>
             <StatChip>Nearest {filtered[0].distanceKm} km</StatChip>

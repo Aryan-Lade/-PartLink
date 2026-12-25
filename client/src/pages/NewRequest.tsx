@@ -1,5 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { LocateFixed, MapPin } from 'lucide-react';
+import { toast } from 'sonner';
 import { AREA_CENTERS, MIDC_AREAS, URGENCY_LEVELS, type MidcArea, type UrgencyLevel } from '@partlink/shared';
 import { HardCard } from '../components/brand/HardCard';
 import { MonoLabel } from '../components/brand/MonoLabel';
@@ -8,6 +10,30 @@ import { ScriptNote } from '../components/brand/ScriptNote';
 import { Sticker } from '../components/brand/Sticker';
 import { useAuthStore } from '../store/auth';
 import { useUiStore } from '../store/ui';
+
+function calcDistanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const toRad = (d: number) => (d * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return Number((2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1));
+}
+
+function findNearestArea(lat: number, lng: number): { area: MidcArea; distanceKm: number } {
+  let bestArea: MidcArea = 'HINGNA';
+  let bestDist = Infinity;
+  for (const a of MIDC_AREAS) {
+    const d = calcDistanceKm(lat, lng, AREA_CENTERS[a].lat, AREA_CENTERS[a].lng);
+    if (d < bestDist) {
+      bestDist = d;
+      bestArea = a;
+    }
+  }
+  return { area: bestArea, distanceKm: bestDist };
+}
 
 const EXAMPLE_PARTS = [
   { label: '6205-2RS Ball Bearing', partText: '6205-2RS ball bearing', partNo: '6205-2RS', brand: 'SKF' },
@@ -32,21 +58,38 @@ export function NewRequest() {
   const [qty, setQty] = useState(2);
   const [urgency, setUrgency] = useState<UrgencyLevel>('LINE_DOWN');
   const [area, setArea] = useState<MidcArea>('HINGNA');
-  const [downtimeCost, setDowntimeCost] = useState(7800);
-  const [buyerFactory, setBuyerFactory] = useState(user?.company || 'Sharma Auto Components');
-  const [buyerName, setBuyerName] = useState(user?.name || 'Rajesh Sharma');
-  const [buyerPhone, setBuyerPhone] = useState('9823011001');
+  const [liveCoords, setLiveCoords] = useState<{ lat: number; lng: number; nearestDistKm: number } | null>(null);
+  const [locating, setLocating] = useState(false);
 
-  useEffect(() => {
-    if (user) {
-      if (user.company) setBuyerFactory(user.company);
-      if (user.name) setBuyerName(user.name);
+  const handleFetchLocation = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      toast.error('Geolocation is not supported by your browser');
+      return;
     }
-  }, [user]);
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(5));
+        const lng = Number(pos.coords.longitude.toFixed(5));
+        const nearest = findNearestArea(lat, lng);
+        setArea(nearest.area);
+        setLiveCoords({ lat, lng, nearestDistKm: nearest.distanceKm });
+        setLocating(false);
+        toast.success(`Location fetched! Nearest cluster: ${AREA_CENTERS[nearest.area].label} (${nearest.distanceKm} km)`);
+      },
+      (err) => {
+        setLocating(false);
+        toast.error(err.message || 'Unable to fetch location. Please allow location permission.');
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+    );
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const center = AREA_CENTERS[area];
+    const lat = liveCoords ? liveCoords.lat : center.lat;
+    const lng = liveCoords ? liveCoords.lng : center.lng;
     const params = new URLSearchParams({
       partText,
       partNo,
@@ -54,12 +97,13 @@ export function NewRequest() {
       qty: String(qty),
       urgency,
       area,
-      lat: String(center.lat),
-      lng: String(center.lng),
-      downtimeCost: String(downtimeCost),
-      buyerFactory,
-      buyerName,
-      buyerPhone,
+      lat: String(lat),
+      lng: String(lng),
+      gpsActive: String(Boolean(liveCoords)),
+      downtimeCost: '7800',
+      buyerFactory: user?.company || 'Industrial Buyer',
+      buyerName: user?.name || 'Plant Engineer',
+      buyerPhone: '9823011001',
       afterHoursMode: String(afterHoursMode),
     });
     navigate(`/results?${params.toString()}`);
@@ -155,18 +199,41 @@ export function NewRequest() {
             </div>
           </div>
           <div>
-            <MonoLabel className="mb-2">INDUSTRIAL AREA</MonoLabel>
-            <select
-              value={area}
-              onChange={(e) => setArea(e.target.value as MidcArea)}
-              className="w-full h-14 px-4 rounded-2xl bg-surface border-[1.5px] border-ink text-sm font-semibold"
-            >
-              {MIDC_AREAS.map((a) => (
-                <option key={a} value={a}>
-                  {AREA_CENTERS[a].label}
-                </option>
-              ))}
-            </select>
+            <MonoLabel className="mb-2">YOUR LOCATION (ALL CLUSTERS SEARCHED)</MonoLabel>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <select
+                value={area}
+                onChange={(e) => {
+                  setArea(e.target.value as MidcArea);
+                  setLiveCoords(null);
+                }}
+                className="flex-1 h-14 px-4 rounded-2xl bg-surface border-[1.5px] border-ink text-sm font-semibold"
+              >
+                {MIDC_AREAS.map((a) => (
+                  <option key={a} value={a}>
+                    Near {AREA_CENTERS[a].label}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={handleFetchLocation}
+                disabled={locating}
+                className="h-14 px-4 rounded-2xl border-[1.5px] border-ink bg-surface hover:bg-sand text-xs font-bold inline-flex items-center justify-center gap-2 shrink-0 disabled:opacity-60"
+                title="Fetch your live GPS coordinates and rank nearest sellers"
+              >
+                <LocateFixed className={`h-4 w-4 text-indigo ${locating ? 'animate-spin' : ''}`} />
+                {locating ? 'Locating...' : 'Use Live GPS'}
+              </button>
+            </div>
+            {liveCoords && (
+              <div className="mt-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-success/15 border border-success/30 text-xs font-medium text-ink">
+                <MapPin className="h-3.5 w-3.5 text-success shrink-0" />
+                <span>
+                  GPS ({liveCoords.lat}, {liveCoords.lng}) · Nearest: {AREA_CENTERS[area].label} ({liveCoords.nearestDistKm} km)
+                </span>
+              </div>
+            )}
           </div>
           <div className="md:col-span-2 pt-2">
             <button
@@ -228,38 +295,6 @@ export function NewRequest() {
           })}
         </div>
       </div>
-
-      <HardCard tone="surface" noHover>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <MonoLabel className="mb-2">FACTORY NAME</MonoLabel>
-            <input
-              required
-              value={buyerFactory}
-              onChange={(e) => setBuyerFactory(e.target.value)}
-              className="w-full h-12 px-3 rounded-xl bg-sand border border-ink text-sm"
-            />
-          </div>
-          <div>
-            <MonoLabel className="mb-2">CONTACT NAME</MonoLabel>
-            <input
-              required
-              value={buyerName}
-              onChange={(e) => setBuyerName(e.target.value)}
-              className="w-full h-12 px-3 rounded-xl bg-sand border border-ink text-sm"
-            />
-          </div>
-          <div>
-            <MonoLabel className="mb-2">DOWNTIME COST (₹/HR)</MonoLabel>
-            <input
-              type="number"
-              value={downtimeCost}
-              onChange={(e) => setDowntimeCost(Number(e.target.value))}
-              className="w-full h-12 px-3 rounded-xl bg-sand border border-ink font-mono text-sm"
-            />
-          </div>
-        </div>
-      </HardCard>
 
       <PillButton type="submit" variant="primary" showArrow>
         Search the belt
