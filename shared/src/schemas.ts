@@ -59,7 +59,7 @@ export const RatingCreateSchema = z.object({
 
 export const QuickAddInventorySchema = z
   .object({
-    sellerId: z.string().min(1),
+    sellerId: z.string().min(1).optional(),
     name: z.string().optional(),
     partNo: z.string().optional(),
     qty: z.coerce.number().int().min(0).nullable().optional(),
@@ -70,6 +70,15 @@ export const QuickAddInventorySchema = z
   .refine((d) => Boolean(d.name?.trim() || d.partNo?.trim()), {
     message: 'Either part name or part number is required',
   });
+
+export const UpdateInventorySchema = z.object({
+  rawName: z.string().trim().min(1, 'Part name cannot be empty').optional(),
+  rawPartNo: z.string().trim().nullable().optional(),
+  qty: z.coerce.number().int().min(0).nullable().optional(),
+  unit: z.string().trim().min(1).optional(),
+  priceInr: z.coerce.number().min(0).nullable().optional(),
+  condition: z.enum(PART_CONDITIONS).optional(),
+});
 
 export const LoginSchema = z.object({
   email: z.string().trim().email('Enter a valid email address'),

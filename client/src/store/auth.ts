@@ -128,6 +128,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     } finally {
       localLogout();
       localStorage.removeItem(TOKEN_KEY);
+      useUiStore.getState().setActiveRequestId(null);
       set({ user: null, token: null });
     }
   },

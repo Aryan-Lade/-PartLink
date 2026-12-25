@@ -33,21 +33,14 @@ import { NightAtmosphere } from '../brand/NightAtmosphere';
 import { PillButton } from '../brand/PillButton';
 import { DemoPlayer } from '../demo/DemoPlayer';
 
-const NAV_ITEMS = [
-  { to: '/', key: 'nav.overview', icon: Home },
-  { to: '/new-request', key: 'nav.findPart', icon: Search },
-  { to: '/track', key: 'nav.requests', icon: Activity },
-  { to: '/inventory', key: 'nav.inventory', icon: Package },
-  { to: '/seller', key: 'nav.sellerDesk', icon: Store },
-  { to: '/impact', key: 'nav.impact', icon: TrendingUp },
-  { to: '/scale', key: 'nav.scalePlan', icon: Compass },
-];
-
-const PERSONAS = [
-  { id: 'seller-butibori-factory', label: 'Butibori Precision Gears' },
-  { id: 'seller-hingna-dealer', label: 'Vidarbha Bearings & Tools' },
-  { id: 'seller-hingna-repair', label: 'Hingna Motor Rewinders' },
-  { id: 'seller-sharma-auto', label: 'Sharma Auto Components' },
+const ALL_NAV_ITEMS = [
+  { to: '/', key: 'nav.overview', icon: Home, roles: ['GUEST', 'BUYER', 'SELLER'] as const },
+  { to: '/new-request', key: 'nav.findPart', icon: Search, roles: ['BUYER'] as const },
+  { to: '/track', key: 'nav.requests', icon: Activity, roles: ['BUYER'] as const },
+  { to: '/seller', key: 'nav.sellerDesk', icon: Store, roles: ['SELLER'] as const },
+  { to: '/inventory', key: 'nav.inventory', icon: Package, roles: ['SELLER'] as const },
+  { to: '/impact', key: 'nav.impact', icon: TrendingUp, roles: ['GUEST', 'BUYER', 'SELLER'] as const },
+  { to: '/scale', key: 'nav.scalePlan', icon: Compass, roles: ['GUEST', 'BUYER', 'SELLER'] as const },
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -57,8 +50,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     toggleTheme,
     lang,
     setLang,
-    activeSellerId,
-    setActiveSellerId,
     demoRunning,
     setDemoRunning,
     afterHoursMode,
@@ -70,6 +61,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [bannerOpen, setBannerOpen] = useState(true);
   const [helpOpen, setHelpOpen] = useState(false);
   const navigate = useNavigate();
+
+  const currentRole: 'GUEST' | 'BUYER' | 'SELLER' = user?.role ?? 'GUEST';
+  const navItems = ALL_NAV_ITEMS.filter((item) =>
+    (item.roles as readonly string[]).includes(currentRole),
+  );
 
   const handleLogout = async () => {
     await logout();
@@ -147,7 +143,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </span>
             )}
             <nav className="space-y-1">
-              {NAV_ITEMS.map((item) => {
+              {navItems.map((item) => {
                 const Icon = item.icon;
                 return (
                   <NavLink
@@ -231,22 +227,24 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2 md:gap-3">
-            <button
-              type="button"
-              onClick={toggleAfterHoursMode}
-              aria-pressed={afterHoursMode}
-              aria-label="Toggle Sunday 11 PM Night-Shift Mode"
-              title="Twist S1: Sunday 11 PM Mode — Dealers closed & Stores In-Charge asleep"
-              className={cn(
-                'h-10 px-3 rounded-full border text-xs font-mono font-bold inline-flex items-center gap-1.5 transition-colors',
-                afterHoursMode
-                  ? 'bg-warning text-ink border-ink shadow-[2px_2px_0_0_var(--ink)]'
-                  : 'bg-surface text-ink-soft border-line hover:text-ink',
-              )}
-            >
-              <MoonStar className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
-              <span className="hidden sm:inline">{afterHoursMode ? '11 PM Sun ON' : '11 PM Sun'}</span>
-            </button>
+            {currentRole !== 'SELLER' && (
+              <button
+                type="button"
+                onClick={toggleAfterHoursMode}
+                aria-pressed={afterHoursMode}
+                aria-label="Toggle Sunday 11 PM Night-Shift Mode"
+                title="Twist S1: Sunday 11 PM Mode — Dealers closed & Stores In-Charge asleep"
+                className={cn(
+                  'h-10 px-3 rounded-full border text-xs font-mono font-bold inline-flex items-center gap-1.5 transition-colors',
+                  afterHoursMode
+                    ? 'bg-warning text-ink border-ink shadow-[2px_2px_0_0_var(--ink)]'
+                    : 'bg-surface text-ink-soft border-line hover:text-ink',
+                )}
+              >
+                <MoonStar className="h-3.5 w-3.5 shrink-0" strokeWidth={2} />
+                <span className="hidden sm:inline">{afterHoursMode ? '11 PM Sun ON' : '11 PM Sun'}</span>
+              </button>
+            )}
             <button
               aria-label="Notifications"
               className="h-10 w-10 rounded-full border border-line bg-surface flex items-center justify-center text-ink-soft hover:text-ink"
@@ -270,23 +268,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             >
               {lang === 'en' ? 'EN | हिं' : 'हिं | EN'}
             </button>
-            <select
-              aria-label="Viewing as seller"
-              title={PERSONAS.find((p) => p.id === activeSellerId)?.label}
-              value={activeSellerId}
-              onChange={(e) => setActiveSellerId(e.target.value)}
-              className="hidden sm:block h-10 px-3 rounded-full border border-line bg-surface text-xs font-semibold text-ink max-w-[280px] truncate"
-            >
-              {PERSONAS.map((p) => (
-                <option key={p.id} value={p.id}>
-                  Viewing: {p.label}
-                </option>
-              ))}
-            </select>
             {user ? (
               <div className="flex items-center gap-2">
-                <span className="hidden md:inline-flex items-center h-10 px-3 rounded-full border border-line bg-surface text-xs font-semibold text-ink max-w-[160px] truncate">
-                  {user.name}
+                <span
+                  className={cn(
+                    'hidden sm:inline-flex items-center h-8 px-2.5 rounded-full font-mono text-[10px] font-bold uppercase border',
+                    user.role === 'SELLER'
+                      ? 'bg-pink text-ink border-ink'
+                      : 'bg-lavender text-ink border-ink',
+                  )}
+                >
+                  {user.role}
+                </span>
+                <span className="hidden md:inline-flex items-center h-10 px-3 rounded-full border border-line bg-surface text-xs font-semibold text-ink max-w-[180px] truncate">
+                  {user.company || user.name}
                 </span>
                 <button
                   onClick={handleLogout}
@@ -357,9 +352,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 PartLink matches broken-line part requests with nearby factories, dealers, and repair shops in minutes.
               </p>
               <div className="flex flex-col gap-2">
-                <PillButton variant="secondary" onClick={() => navigate('/new-request')}>
-                  Find a part now
-                </PillButton>
+                {currentRole === 'SELLER' ? (
+                  <PillButton variant="secondary" onClick={() => navigate('/seller')}>
+                    Open Seller Desk
+                  </PillButton>
+                ) : (
+                  <PillButton
+                    variant="secondary"
+                    onClick={() => navigate(user ? '/new-request' : '/login')}
+                  >
+                    {user ? 'Find a part now' : 'Sign in to get started'}
+                  </PillButton>
+                )}
                 <PillButton variant="secondary" onClick={() => navigate('/scale')}>
                   How the pilot works
                 </PillButton>
@@ -377,15 +381,31 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
 
-      {/* Mobile Bottom Nav + SOS FAB */}
+      {/* Mobile Bottom Nav + SOS FAB (Buyer only) */}
       <nav className="lg:hidden fixed bottom-0 inset-x-0 bg-surface border-t border-line px-2 py-2 flex items-center justify-around z-40">
-        {[
-          { to: '/', label: 'Home', icon: Home },
-          { to: '/new-request', label: 'Find', icon: Search },
-          { to: '/track', label: 'Requests', icon: Activity },
-          { to: '/inventory', label: 'Stock', icon: Package },
-          { to: '/seller', label: 'Seller', icon: Store },
-        ].map((item) => {
+        {(currentRole === 'SELLER'
+          ? [
+              { to: '/', label: 'Home', icon: Home },
+              { to: '/seller', label: 'Seller', icon: Store },
+              { to: '/inventory', label: 'Stock', icon: Package },
+              { to: '/impact', label: 'Impact', icon: TrendingUp },
+              { to: '/scale', label: 'Scale', icon: Compass },
+            ]
+          : currentRole === 'BUYER'
+            ? [
+                { to: '/', label: 'Home', icon: Home },
+                { to: '/new-request', label: 'Find', icon: Search },
+                { to: '/track', label: 'Requests', icon: Activity },
+                { to: '/impact', label: 'Impact', icon: TrendingUp },
+                { to: '/scale', label: 'Scale', icon: Compass },
+              ]
+            : [
+                { to: '/', label: 'Home', icon: Home },
+                { to: '/impact', label: 'Impact', icon: TrendingUp },
+                { to: '/scale', label: 'Scale', icon: Compass },
+                { to: '/login', label: 'Sign In', icon: LogIn },
+              ]
+        ).map((item) => {
           const Icon = item.icon;
           return (
             <NavLink
@@ -406,14 +426,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         })}
       </nav>
 
-      <button
-        onClick={() => navigate('/new-request')}
-        aria-label="Line Down SOS"
-        className="lg:hidden fixed bottom-20 right-4 z-40 h-14 px-4 rounded-full bg-danger text-white border-2 border-ink shadow-[4px_4px_0_0_var(--ink)] font-display font-bold text-sm flex items-center gap-2"
-      >
-        <AlertTriangle className="h-4 w-4" strokeWidth={2} />
-        SOS
-      </button>
+      {currentRole === 'BUYER' && (
+        <button
+          onClick={() => navigate('/new-request')}
+          aria-label="Line Down SOS"
+          className="lg:hidden fixed bottom-20 right-4 z-40 h-14 px-4 rounded-full bg-danger text-white border-2 border-ink shadow-[4px_4px_0_0_var(--ink)] font-display font-bold text-sm flex items-center gap-2"
+        >
+          <AlertTriangle className="h-4 w-4" strokeWidth={2} />
+          SOS
+        </button>
+      )}
     </div>
   );
 }

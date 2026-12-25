@@ -7,12 +7,16 @@ import { PillButton } from '../components/brand/PillButton';
 import { ScriptNote } from '../components/brand/ScriptNote';
 import { StatChip } from '../components/brand/StatChip';
 import { Sticker } from '../components/brand/Sticker';
+import { useAuthStore } from '../store/auth';
 import { useUiStore } from '../store/ui';
 
 export function Home() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
   const { setDemoRunning, setDemoScenario, setAfterHoursMode } = useUiStore();
+  const isSeller = user?.role === 'SELLER';
+  const isBuyer = user?.role === 'BUYER';
 
   return (
     <div className="space-y-10 pb-8">
@@ -20,9 +24,9 @@ export function Home() {
       <HardCard tone="lavender" size="hero" noHover className="p-6 md:p-10">
         <Sticker>{t('home.sticker')}</Sticker>
         <h1 className="font-display font-extrabold text-[44px] sm:text-[60px] md:text-[80px] mt-5 max-w-4xl">
-          {t('home.heroTitle1')}
+          {isSeller ? 'Idle stock?' : t('home.heroTitle1')}
           <br />
-          {t('home.heroTitle2')}
+          {isSeller ? 'Fulfill live line-down orders.' : t('home.heroTitle2')}
         </h1>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 mt-8 items-end">
@@ -41,18 +45,37 @@ export function Home() {
             </div>
           </div>
 
-          {/* Right: Primary CTA */}
+          {/* Right: Primary Role-Specific CTA */}
           <div className="lg:col-span-5 flex flex-col gap-3">
-            <PillButton
-              variant="danger"
-              className="lg:hidden"
-              onClick={() => navigate('/new-request')}
-            >
-              LINE DOWN SOS
-            </PillButton>
-            <PillButton variant="primary" showArrow onClick={() => navigate('/new-request')}>
-              {t('home.ctaFind')}
-            </PillButton>
+            {isSeller ? (
+              <>
+                <PillButton variant="primary" showArrow onClick={() => navigate('/seller')}>
+                  Open Seller Desk
+                </PillButton>
+                <PillButton variant="secondary" onClick={() => navigate('/inventory')}>
+                  Manage My Stock
+                </PillButton>
+              </>
+            ) : isBuyer ? (
+              <>
+                <PillButton
+                  variant="danger"
+                  className="lg:hidden"
+                  onClick={() => navigate('/new-request')}
+                >
+                  LINE DOWN SOS
+                </PillButton>
+                <PillButton variant="primary" showArrow onClick={() => navigate('/new-request')}>
+                  {t('home.ctaFind')}
+                </PillButton>
+              </>
+            ) : (
+              <>
+                <PillButton variant="primary" showArrow onClick={() => navigate('/login')}>
+                  Sign In to Buy or Sell
+                </PillButton>
+              </>
+            )}
           </div>
         </div>
       </HardCard>
@@ -117,17 +140,34 @@ export function Home() {
 
       {/* Bottom CTAs */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <HardCard tone="pink">
-          <MonoLabel>FOR DEALERS & FACTORIES</MonoLabel>
-          <h3 className="font-display font-extrabold text-2xl mt-2">
-            Turn idle spares into recovered capital
-          </h3>
-          <div className="mt-4">
-            <PillButton variant="secondary" onClick={() => navigate('/inventory')}>
-              Upload stock list
-            </PillButton>
-          </div>
-        </HardCard>
+        {isBuyer ? (
+          <HardCard tone="pink">
+            <MonoLabel>BUYER WORKSPACE</MonoLabel>
+            <h3 className="font-display font-extrabold text-2xl mt-2">
+              Track active broadcasts &amp; live deliveries
+            </h3>
+            <div className="mt-4">
+              <PillButton variant="secondary" onClick={() => navigate('/track')}>
+                View My Requests
+              </PillButton>
+            </div>
+          </HardCard>
+        ) : (
+          <HardCard tone="pink">
+            <MonoLabel>FOR DEALERS &amp; FACTORIES</MonoLabel>
+            <h3 className="font-display font-extrabold text-2xl mt-2">
+              Turn idle spares into recovered capital
+            </h3>
+            <div className="mt-4">
+              <PillButton
+                variant="secondary"
+                onClick={() => navigate(isSeller ? '/inventory' : '/login')}
+              >
+                {isSeller ? 'Manage Stock List' : 'Seller Sign In'}
+              </PillButton>
+            </div>
+          </HardCard>
+        )}
         <HardCard tone="periwinkle">
           <MonoLabel>INTERACTIVE WALKTHROUGH</MonoLabel>
           <h3 className="font-display font-extrabold text-2xl mt-2">

@@ -2,12 +2,13 @@ import { Router } from 'express';
 import { DeliveryDispatchSchema } from '@partlink/shared';
 import { config } from '../config';
 import { prisma } from '../db';
+import { requireRole, type AuthenticatedRequest } from '../middleware/auth';
 import { eventBus } from '../services/eventBus';
 import { courierProvider } from '../services/integrations/courier';
 
 export const deliveriesRouter = Router();
 
-deliveriesRouter.post('/dispatch', async (req, res, next) => {
+deliveriesRouter.post('/dispatch', requireRole('BUYER'), async (req: AuthenticatedRequest, res, next) => {
   try {
     const parsed = DeliveryDispatchSchema.safeParse(req.body);
     if (!parsed.success) {
@@ -22,6 +23,10 @@ deliveriesRouter.post('/dispatch', async (req, res, next) => {
     });
     if (!partReq) {
       res.status(404).json({ error: 'Request not found' });
+      return;
+    }
+    if (partReq.buyerSellerId && partReq.buyerSellerId !== req.user!.id) {
+      res.status(403).json({ error: 'You can only dispatch deliveries for your own requests' });
       return;
     }
 

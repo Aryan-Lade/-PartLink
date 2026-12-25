@@ -1,6 +1,7 @@
 import { Router } from 'express';
-import { LoginSchema, RegisterSchema } from '@partlink/shared';
+import { AREA_CENTERS, LoginSchema, RegisterSchema } from '@partlink/shared';
 import { prisma } from '../db';
+import { extractBearer } from '../middleware/auth';
 import {
   createSession,
   deleteSession,
@@ -11,13 +12,6 @@ import {
 } from '../services/auth';
 
 export const authRouter = Router();
-
-function extractBearer(authHeader?: string): string {
-  if (!authHeader) return '';
-  const [scheme, token] = authHeader.split(' ');
-  if (scheme?.toLowerCase() !== 'bearer' || !token) return '';
-  return token.trim();
-}
 
 authRouter.post('/register', async (req, res, next) => {
   try {
@@ -34,15 +28,35 @@ authRouter.post('/register', async (req, res, next) => {
       return;
     }
 
-    const user = await prisma.user.create({
-      data: {
-        name: parsed.data.name,
-        email,
-        passwordHash: hashPassword(parsed.data.password),
-        company: parsed.data.company ?? null,
-        role: parsed.data.role,
-        sellerId: parsed.data.sellerId ?? null,
-      },
+    const user = await prisma.$transaction(async (tx) => {
+      let sellerId = parsed.data.sellerId ?? null;
+      if (parsed.data.role === 'SELLER' && !sellerId) {
+        const seller = await tx.seller.create({
+          data: {
+            name: parsed.data.company || `${parsed.data.name}'s Store`,
+            type: 'DEALER',
+            area: 'HINGNA',
+            address: 'MIDC Hingna, Nagpur',
+            lat: AREA_CENTERS.HINGNA.lat,
+            lng: AREA_CENTERS.HINGNA.lng,
+            phone: '9823000000',
+            verified: false,
+            privateMode: false,
+          },
+        });
+        sellerId = seller.id;
+      }
+
+      return tx.user.create({
+        data: {
+          name: parsed.data.name,
+          email,
+          passwordHash: hashPassword(parsed.data.password),
+          company: parsed.data.company ?? null,
+          role: parsed.data.role,
+          sellerId,
+        },
+      });
     });
 
     const token = await createSession(user.id);

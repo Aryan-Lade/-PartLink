@@ -1,10 +1,11 @@
 import { Router } from 'express';
 import { SearchQuerySchema, type SearchResponseDTO } from '@partlink/shared';
+import { requireRole, type AuthenticatedRequest } from '../middleware/auth';
 import { searchInventory } from '../services/matching/retrieve';
 
 export const searchRouter = Router();
 
-searchRouter.post('/', async (req, res, next) => {
+searchRouter.post('/', requireRole('BUYER'), async (req: AuthenticatedRequest, res, next) => {
   try {
     const start = Date.now();
     const parsed = SearchQuerySchema.safeParse(req.body);
@@ -14,7 +15,10 @@ searchRouter.post('/', async (req, res, next) => {
     }
 
     const q = parsed.data;
-    const { results, normText, normPartNo } = await searchInventory(q);
+    const { results, normText, normPartNo } = await searchInventory({
+      ...q,
+      excludeSellerId: req.user?.sellerId || q.excludeSellerId,
+    });
 
     const payload: SearchResponseDTO = {
       query: {

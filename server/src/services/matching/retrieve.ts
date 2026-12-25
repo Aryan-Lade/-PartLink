@@ -201,7 +201,15 @@ export async function searchInventory(query: SearchQueryInput): Promise<{
     return b.score - a.score;
   });
 
-  const results: SearchResultDTO[] = scored.map((s, idx) => {
+  // Keep only the highest-ranked matching item per seller so Wave 1 Top 3 reaches 3 distinct suppliers
+  const seenSellers = new Set<string>();
+  const uniqueScored = scored.filter((s) => {
+    if (seenSellers.has(s.c.seller.id)) return false;
+    seenSellers.add(s.c.seller.id);
+    return true;
+  });
+
+  const results: SearchResultDTO[] = uniqueScored.map((s, idx) => {
     const { c, etaMinutes, score, breakdown, confidenceLabel, openStatus } = s;
     const area = c.seller.area as MidcArea;
     const areaLabel = AREA_CENTERS[area]?.label ?? c.seller.area;

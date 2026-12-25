@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AREA_CENTERS, MIDC_AREAS, URGENCY_LEVELS, type MidcArea, type UrgencyLevel } from '@partlink/shared';
 import { HardCard } from '../components/brand/HardCard';
@@ -6,6 +6,7 @@ import { MonoLabel } from '../components/brand/MonoLabel';
 import { PillButton } from '../components/brand/PillButton';
 import { ScriptNote } from '../components/brand/ScriptNote';
 import { Sticker } from '../components/brand/Sticker';
+import { useAuthStore } from '../store/auth';
 import { useUiStore } from '../store/ui';
 
 const EXAMPLE_PARTS = [
@@ -23,6 +24,7 @@ const EXAMPLE_PARTS = [
 
 export function NewRequest() {
   const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
   const { afterHoursMode, setAfterHoursMode } = useUiStore();
   const [partText, setPartText] = useState('6205-2RS ball bearing');
   const [partNo, setPartNo] = useState('6205-2RS');
@@ -31,9 +33,16 @@ export function NewRequest() {
   const [urgency, setUrgency] = useState<UrgencyLevel>('LINE_DOWN');
   const [area, setArea] = useState<MidcArea>('HINGNA');
   const [downtimeCost, setDowntimeCost] = useState(7800);
-  const [buyerFactory, setBuyerFactory] = useState('Sharma Auto Components');
-  const [buyerName, setBuyerName] = useState('Rajesh Sharma');
+  const [buyerFactory, setBuyerFactory] = useState(user?.company || 'Sharma Auto Components');
+  const [buyerName, setBuyerName] = useState(user?.name || 'Rajesh Sharma');
   const [buyerPhone, setBuyerPhone] = useState('9823011001');
+
+  useEffect(() => {
+    if (user) {
+      if (user.company) setBuyerFactory(user.company);
+      if (user.name) setBuyerName(user.name);
+    }
+  }, [user]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

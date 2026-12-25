@@ -101,6 +101,7 @@ export async function handleWaveTimeout(requestId: string, wave: number): Promis
 export async function createAndBroadcastRequest(input: {
   buyerName: string;
   buyerFactory: string;
+  buyerSellerId?: string;
   buyerPhone: string;
   buyerArea: string;
   buyerLat: number;
@@ -122,6 +123,7 @@ export async function createAndBroadcastRequest(input: {
     data: {
       buyerName: input.buyerName,
       buyerFactory: input.buyerFactory,
+      buyerSellerId: input.buyerSellerId ?? null,
       buyerPhone: input.buyerPhone,
       buyerArea: input.buyerArea,
       buyerLat: input.buyerLat,
@@ -155,7 +157,13 @@ export async function createAndBroadcastRequest(input: {
     afterHoursMode: afterHours,
   });
 
-  const eligible = afterHours ? results.filter((r) => r.openStatus !== 'CLOSED') : results;
+  const eligibleRaw = afterHours ? results.filter((r) => r.openStatus !== 'CLOSED') : results;
+  const seenSellers = new Set<string>();
+  const eligible = eligibleRaw.filter((r) => {
+    if (seenSellers.has(r.sellerId)) return false;
+    seenSellers.add(r.sellerId);
+    return true;
+  });
   const top12 = eligible.slice(0, 12);
   for (let i = 0; i < top12.length; i++) {
     const r = top12[i];
@@ -277,6 +285,20 @@ export async function respondToOffer(
     offerId: offer.id,
     at: now.toISOString(),
   });
+
+  if (response === 'DECLINE') {
+    const remainingAlerted = await prisma.requestOffer.count({
+      where: { requestId: offer.requestId, wave: offer.wave, status: 'ALERTED' },
+    });
+    if (remainingAlerted === 0) {
+      const timer = escalationTimers.get(offer.requestId);
+      if (timer) {
+        clearTimeout(timer);
+        escalationTimers.delete(offer.requestId);
+      }
+      await broadcastWave(offer.requestId, offer.wave + 1);
+    }
+  }
 
   return { ok: true, status: offer.status, requestId: offer.requestId };
 }

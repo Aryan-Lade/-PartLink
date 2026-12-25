@@ -71,13 +71,14 @@ export async function localRegister(input: {
     throw new Error('An account with this email already exists');
   }
   const passwordHash = await sha256Hex(`partlink-salt:${input.password}`);
+  const id = `local-${Date.now()}`;
   const created: StoredLocalUser = {
-    id: `local-${Date.now()}`,
+    id,
     name: input.name.trim(),
     email,
     company: input.company?.trim() || null,
     role: input.role,
-    sellerId: null,
+    sellerId: input.role === 'SELLER' ? `local-seller-${Date.now()}` : null,
     createdAt: new Date().toISOString(),
     passwordHash,
   };
@@ -117,4 +118,18 @@ export async function localMe(token: string): Promise<UserDTO | null> {
 
 export function localLogout(): void {
   localStorage.removeItem(SESSION_KEY);
+}
+
+export function getCurrentLocalUserSync(): UserDTO | null {
+  try {
+    const rawSession = localStorage.getItem(SESSION_KEY);
+    const rawUsers = localStorage.getItem(USERS_KEY);
+    if (!rawSession || !rawUsers) return null;
+    const session = JSON.parse(rawSession) as { token: string; userId: string };
+    const users = JSON.parse(rawUsers) as StoredLocalUser[];
+    const found = users.find((u) => u.id === session.userId);
+    return found ? stripHash(found) : null;
+  } catch {
+    return null;
+  }
 }

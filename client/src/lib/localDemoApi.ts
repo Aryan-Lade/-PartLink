@@ -1,9 +1,11 @@
 import type {
   ImpactSummaryDTO,
+  PartCondition,
   PartRequestDTO,
   SearchResponseDTO,
   SearchResultDTO,
 } from '@partlink/shared';
+import { getCurrentLocalUserSync } from './localAuth';
 
 interface DemoInvItem {
   id: string;
@@ -13,6 +15,7 @@ interface DemoInvItem {
   qty: number | null;
   unit: string;
   priceInr: number | null;
+  condition?: PartCondition;
   dataQuality: string;
   lastVerifiedAt: string | null;
 }
@@ -24,12 +27,14 @@ interface DemoOffer {
   distanceKm: number;
   etaMinutes: number;
   status: string;
+  wave: number;
   request: {
     buyerFactory: string;
     buyerArea: string;
     partText: string;
     qty: number;
     urgency: string;
+    afterHoursMode?: boolean;
   };
 }
 
@@ -344,6 +349,7 @@ let demoInventory: DemoInvItem[] = [
     qty: 8,
     unit: 'pcs',
     priceInr: 340,
+    condition: 'NEW',
     dataQuality: 'HIGH',
     lastVerifiedAt: new Date().toISOString(),
   },
@@ -355,6 +361,7 @@ let demoInventory: DemoInvItem[] = [
     qty: 20,
     unit: 'pcs',
     priceInr: 210,
+    condition: 'NEW',
     dataQuality: 'HIGH',
     lastVerifiedAt: new Date(Date.now() - 5 * 86400_000).toISOString(),
   },
@@ -366,6 +373,7 @@ let demoInventory: DemoInvItem[] = [
     qty: 14,
     unit: 'pcs',
     priceInr: 360,
+    condition: 'NEW',
     dataQuality: 'HIGH',
     lastVerifiedAt: new Date().toISOString(),
   },
@@ -379,6 +387,7 @@ let demoOffers: DemoOffer[] = [
     distanceKm: 16.4,
     etaMinutes: 48,
     status: 'ALERTED',
+    wave: 1,
     request: {
       buyerFactory: 'Sharma Auto Components',
       buyerArea: 'HINGNA',
@@ -389,11 +398,12 @@ let demoOffers: DemoOffer[] = [
   },
 ];
 
-let demoRequests: PartRequestDTO[] = [
+let demoRequests: (PartRequestDTO & { buyerSellerId?: string | null })[] = [
   {
     id: 'demo-req-1',
     buyerName: 'Rajesh Sharma',
     buyerFactory: 'Sharma Auto Components',
+    buyerSellerId: 'local-sharma-auto',
     buyerPhone: '9823011001',
     buyerArea: 'HINGNA',
     buyerLat: 21.099,
@@ -476,13 +486,57 @@ function scoreMatch(item: SearchResultDTO, queryText: string, queryPartNo?: stri
   return hits;
 }
 
-export async function handleLocalDemoApi<T>(path: string, init?: RequestInit): Promise<T> {
-  const method = (init?.method || 'GET').toUpperCase();
-  const body = init?.body && typeof init.body === 'string' ? JSON.parse(init.body) : {};
+function runDemoSearch(body: {
+  partText?: string;
+  partNo?: string;
+  qty?: number;
+  excludeSellerId?: string;
+  afterHoursMode?: boolean;
+}): SearchResultDTO[] {
+  const afterHours = Boolean(body.afterHoursMode);
+  const excludeId = body.excludeSellerId;
+  const minQty = Number(body.qty || 1);
 
-  if (path === '/search' && method === 'POST') {
-    const afterHours = Boolean(body.afterHoursMode);
-    const ranked = DEMO_CATALOG_STOCK.map((item) => {
+  const customStock: SearchResultDTO[] = demoInventory
+    .filter((inv) => !['demo-inv-1', 'demo-inv-2', 'demo-inv-3'].includes(inv.id))
+    .map((inv) => ({
+      inventoryItemId: inv.id,
+      sellerId: inv.sellerId,
+      sellerType: 'DEALER',
+      displayName: 'Local Registered Store',
+      area: 'HINGNA',
+      lat: 21.101,
+      lng: 78.983,
+      verified: false,
+      privateMode: false,
+      partName: inv.rawName,
+      rawPartNo: inv.rawPartNo,
+      normPartNo: inv.rawPartNo?.toUpperCase().replace(/[^A-Z0-9]/g, '') ?? null,
+      brand: null,
+      condition: inv.condition ?? 'NEW',
+      qtyAvailable: inv.qty,
+      unit: inv.unit,
+      priceEstimate: inv.priceInr,
+      distanceKm: 2.5,
+      etaMinutes: 22,
+      confidenceLabel: 'LIKELY',
+      dataQuality: 'HIGH',
+      lastVerifiedAt: inv.lastVerifiedAt,
+      trustScore: 80,
+      score: 88,
+      breakdown: { match: 0.9, speed: 0.92, trust: 0.8, fresh: 0.95, price: 0.85 },
+      whyText: `Listed by store in MIDC Hingna (${inv.qty ?? 'Available'} ${inv.unit}).`,
+      chips: ['In Stock', '2.5 km'],
+    }));
+
+  const pool = [...customStock, ...DEMO_CATALOG_STOCK].filter((item) => {
+    if (excludeId && item.sellerId === excludeId) return false;
+    if (item.qtyAvailable !== null && item.qtyAvailable < minQty) return false;
+    return true;
+  });
+
+  const ranked = pool
+    .map((item) => {
       const rel = scoreMatch(item, body.partText || '', body.partNo);
       let openStatus: 'OPEN' | 'NIGHT_SHIFT' | 'ON_CALL' | 'CLOSED' = 'OPEN';
       let nightBinReady = false;
@@ -511,18 +565,52 @@ export async function handleLocalDemoApi<T>(path: string, init?: RequestInit): P
         rel,
       };
     })
-      .filter((x) => x.rel > 0)
-      .sort((a, b) => {
-        if (afterHours) {
-          const aClosed = a.item.openStatus === 'CLOSED' ? 1 : 0;
-          const bClosed = b.item.openStatus === 'CLOSED' ? 1 : 0;
-          if (aClosed !== bClosed) return aClosed - bClosed;
-        }
-        return b.rel - a.rel || b.item.score - a.item.score;
-      })
-      .map((x) => x.item);
+    .filter((x) => x.rel > 0)
+    .sort((a, b) => {
+      if (afterHours) {
+        const aClosed = a.item.openStatus === 'CLOSED' ? 1 : 0;
+        const bClosed = b.item.openStatus === 'CLOSED' ? 1 : 0;
+        if (aClosed !== bClosed) return aClosed - bClosed;
+      }
+      return b.rel - a.rel || b.item.score - a.item.score;
+    })
+    .map((x) => x.item);
 
-    const results = ranked.length > 0 ? ranked : DEMO_CATALOG_STOCK.slice(0, 4);
+  const fallbackPool = ranked.length > 0 ? ranked : pool.slice(0, 6);
+  const seenSellers = new Set<string>();
+  return fallbackPool.filter((r) => {
+    if (seenSellers.has(r.sellerId)) return false;
+    seenSellers.add(r.sellerId);
+    return true;
+  });
+}
+
+export async function handleLocalDemoApi<T>(
+  path: string,
+  init?: RequestInit,
+  options?: { demoSimulation?: boolean },
+): Promise<T> {
+  const method = (init?.method || 'GET').toUpperCase();
+  const body = init?.body && typeof init.body === 'string' ? JSON.parse(init.body) : {};
+  const isDemoSim = Boolean(options?.demoSimulation);
+  const currentUser = getCurrentLocalUserSync();
+
+  const requireDemoRole = (role: 'BUYER' | 'SELLER') => {
+    if (isDemoSim) return;
+    if (!currentUser) {
+      throw new Error('Authentication required. Please sign in.');
+    }
+    if (currentUser.role !== role) {
+      throw new Error(`Access denied. Only ${role === 'BUYER' ? 'Buyer' : 'Seller'} accounts can perform this action.`);
+    }
+  };
+
+  if (path === '/search' && method === 'POST') {
+    requireDemoRole('BUYER');
+    const results = runDemoSearch({
+      ...body,
+      excludeSellerId: isDemoSim ? body.excludeSellerId : currentUser?.sellerId || body.excludeSellerId,
+    });
     const resp: SearchResponseDTO = {
       query: {
         partText: body.partText || '',
@@ -544,20 +632,26 @@ export async function handleLocalDemoApi<T>(path: string, init?: RequestInit): P
   }
 
   if (path.startsWith('/inventory/chat-parse') && method === 'POST') {
+    requireDemoRole('SELLER');
     return { parsed: parseChatLines(body.text || '') } as T;
   }
 
   if (path.startsWith('/inventory/chat-commit') && method === 'POST') {
+    requireDemoRole('SELLER');
+    const sellerId = isDemoSim
+      ? body.sellerId || 'seller-butibori-factory'
+      : currentUser?.sellerId || 'seller-butibori-factory';
     const items = (body.items || []) as { name: string; partNo: string | null; qty: number | null; price: number | null }[];
     for (const it of items) {
       demoInventory.unshift({
         id: `demo-inv-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        sellerId: body.sellerId || 'seller-butibori-factory',
+        sellerId,
         rawName: it.name,
         rawPartNo: it.partNo,
         qty: it.qty,
         unit: 'pcs',
         priceInr: it.price,
+        condition: 'NEW',
         dataQuality: 'HIGH',
         lastVerifiedAt: new Date().toISOString(),
       });
@@ -566,36 +660,152 @@ export async function handleLocalDemoApi<T>(path: string, init?: RequestInit): P
   }
 
   if (path.startsWith('/inventory/quick-add') && method === 'POST') {
+    requireDemoRole('SELLER');
+    const sellerId = isDemoSim
+      ? body.sellerId || 'seller-butibori-factory'
+      : currentUser?.sellerId || 'seller-butibori-factory';
     demoInventory.unshift({
       id: `demo-inv-${Date.now()}`,
-      sellerId: body.sellerId || 'seller-butibori-factory',
+      sellerId,
       rawName: body.name || body.partNo || 'Industrial Part',
       rawPartNo: body.partNo || null,
-      qty: body.qty ?? 1,
+      qty: body.qty ?? null,
       unit: body.unit || 'pcs',
       priceInr: body.priceInr ?? null,
-      dataQuality: 'HIGH',
+      condition: body.condition || 'NEW',
+      dataQuality: body.partNo ? 'HIGH' : 'MEDIUM',
       lastVerifiedAt: new Date().toISOString(),
     });
     return { ok: true } as T;
   }
 
+  if (path.startsWith('/inventory/') && path.endsWith('/verify') && method === 'POST') {
+    requireDemoRole('SELLER');
+    const id = path.split('/')[2];
+    const target = demoInventory.find((it) => it.id === id);
+    if (!target) throw new Error('Product not found');
+    if (!isDemoSim && target.sellerId !== currentUser?.sellerId) {
+      throw new Error('You can only verify your own stock');
+    }
+    const now = new Date().toISOString();
+    demoInventory = demoInventory.map((it) =>
+      it.id === id
+        ? { ...it, lastVerifiedAt: now, ...(body.qty !== undefined ? { qty: body.qty } : {}) }
+        : it,
+    );
+    return demoInventory.find((it) => it.id === id) as T;
+  }
+
+  if (path.startsWith('/inventory/') && method === 'PATCH') {
+    requireDemoRole('SELLER');
+    const id = path.split('/')[2];
+    const target = demoInventory.find((it) => it.id === id);
+    if (!target) throw new Error('Product not found');
+    if (!isDemoSim && target.sellerId !== currentUser?.sellerId) {
+      throw new Error('You can only update your own stock');
+    }
+    demoInventory = demoInventory.map((it) =>
+      it.id === id
+        ? {
+            ...it,
+            rawName: body.rawName ?? it.rawName,
+            rawPartNo: body.rawPartNo !== undefined ? body.rawPartNo : it.rawPartNo,
+            qty: body.qty !== undefined ? body.qty : it.qty,
+            unit: body.unit ?? it.unit,
+            priceInr: body.priceInr !== undefined ? body.priceInr : it.priceInr,
+            condition: body.condition ?? it.condition,
+            lastVerifiedAt: new Date().toISOString(),
+          }
+        : it,
+    );
+    return demoInventory.find((it) => it.id === id) as T;
+  }
+
+  if (path.startsWith('/inventory/') && method === 'DELETE') {
+    requireDemoRole('SELLER');
+    const id = path.split('/')[2];
+    const target = demoInventory.find((it) => it.id === id);
+    if (!target) throw new Error('Product not found');
+    if (!isDemoSim && target.sellerId !== currentUser?.sellerId) {
+      throw new Error('You can only delete your own products');
+    }
+    demoInventory = demoInventory.filter((it) => it.id !== id);
+    return { ok: true } as T;
+  }
+
   if (path.startsWith('/inventory') && method === 'GET') {
-    return demoInventory as T;
+    requireDemoRole('SELLER');
+    const querySellerId = new URLSearchParams(path.split('?')[1] || '').get('sellerId');
+    const sellerId = isDemoSim
+      ? querySellerId || 'seller-butibori-factory'
+      : currentUser?.sellerId || '';
+    return demoInventory.filter((it) => it.sellerId === sellerId) as T;
   }
 
   if (path.includes('/offers') && method === 'GET') {
-    return demoOffers as T;
+    requireDemoRole('SELLER');
+    const pathSellerId = path.split('/')[2];
+    if (!isDemoSim && pathSellerId !== currentUser?.sellerId) {
+      throw new Error('You can only view offers for your own seller account');
+    }
+    const targetSellerId = isDemoSim ? pathSellerId : currentUser?.sellerId;
+    return demoOffers.filter(
+      (o) =>
+        o.sellerId === targetSellerId &&
+        ['ALERTED', 'ACCEPTED', 'CALL_ME'].includes(o.status),
+    ) as T;
   }
 
   if (path === '/requests' && method === 'POST') {
+    requireDemoRole('BUYER');
     const id = `demo-req-${Date.now()}`;
-    const offerId = `demo-offer-${Date.now()}`;
     const createdAt = new Date().toISOString();
-    const newReq: PartRequestDTO = {
+    const afterHours = Boolean(body.afterHoursMode);
+    const urgency = (body.urgency || 'LINE_DOWN') as 'LINE_DOWN' | 'WITHIN_24H' | 'PLANNED';
+    const waveSize = urgency === 'LINE_DOWN' ? 3 : 2;
+
+    const candidates = runDemoSearch({
+      partText: body.partText,
+      partNo: body.partNo,
+      qty: body.qty,
+      excludeSellerId: isDemoSim ? body.excludeSellerId : currentUser?.sellerId || body.excludeSellerId,
+      afterHoursMode: afterHours,
+    });
+    const eligible = afterHours ? candidates.filter((c) => c.openStatus !== 'CLOSED') : candidates;
+    const topMatches = eligible.slice(0, 12);
+
+    const createdOffers = topMatches.map((m, idx) => {
+      const offerId = `demo-offer-${Date.now()}-${idx + 1}`;
+      const isWave1 = idx < waveSize;
+      return {
+        id: offerId,
+        requestId: id,
+        sellerId: m.sellerId,
+        sellerName: m.displayName,
+        sellerType: m.sellerType,
+        sellerArea: m.area,
+        sellerPhone: m.phone,
+        nightBinReady: m.nightBinReady ?? m.sellerType === 'FACTORY',
+        nightSupervisorName: m.sellerType === 'FACTORY' ? 'Night-Shift Duty Supervisor' : null,
+        nightSupervisorPhone: '+91 98239 11002',
+        partName: m.partName,
+        rawPartNo: m.rawPartNo ?? null,
+        priceEstimate: m.priceEstimate ?? null,
+        rank: idx + 1,
+        score: m.score,
+        scoreBreakdown: m.breakdown,
+        distanceKm: m.distanceKm,
+        etaMinutes: m.etaMinutes,
+        status: isWave1 ? ('ALERTED' as const) : ('PENDING' as const),
+        wave: 1,
+      };
+    });
+
+    const newReq: PartRequestDTO & { buyerSellerId?: string | null } = {
       id,
-      buyerName: body.buyerName || 'Rajesh Sharma',
-      buyerFactory: body.buyerFactory || 'Sharma Auto Components',
+      buyerName: body.buyerName || currentUser?.name || 'Rajesh Sharma',
+      buyerFactory: body.buyerFactory || currentUser?.company || 'Sharma Auto Components',
+      buyerSellerId: isDemoSim ? 'demo-sim' : currentUser?.id ?? null,
       buyerPhone: body.buyerPhone || '9823011001',
       buyerArea: body.buyerArea || 'HINGNA',
       buyerLat: Number(body.buyerLat || 21.099),
@@ -604,94 +814,109 @@ export async function handleLocalDemoApi<T>(path: string, init?: RequestInit): P
       partNo: body.partNo || '6205-2RS',
       brand: body.brand || 'SKF',
       qty: Number(body.qty || 2),
-      urgency: body.urgency || 'LINE_DOWN',
+      urgency,
       downtimeCostPerHour: Number(body.downtimeCostPerHour || 7800),
-      afterHoursMode: Boolean(body.afterHoursMode),
+      afterHoursMode: afterHours,
       gatePassCode: null,
       settlementMode: 'IMMEDIATE',
-      status: 'BROADCAST',
+      status: createdOffers.length > 0 ? 'BROADCAST' : 'SEARCHING',
       chosenOfferId: null,
       createdAt,
-      offers: [
-        {
-          id: offerId,
-          requestId: id,
-          sellerId: 'seller-butibori-factory',
-          sellerName: 'Butibori Precision Gears',
-          sellerType: 'FACTORY',
-          sellerArea: 'BUTIBORI',
-          sellerPhone: '+91 98230 11004',
-          nightBinReady: true,
-          nightSupervisorName: 'Sanjay Kulkarni (Night-Shift Lead)',
-          nightSupervisorPhone: '+91 98239 11002',
-          partName: 'SKF Deep Groove Ball Bearing 6205-2RS',
-          rawPartNo: '6205-2RS',
-          priceEstimate: 340,
-          rank: 1,
-          score: 96,
-          scoreBreakdown: { match: 1, speed: 0.9, trust: 0.88, fresh: 1, price: 0.95 },
-          distanceKm: 16.4,
-          etaMinutes: 48,
-          status: 'ALERTED',
-          wave: 1,
-        },
-      ],
+      offers: createdOffers,
       events: [
         { id: `ev-${Date.now()}-1`, type: 'REQUEST_CREATED', at: createdAt },
-        { id: `ev-${Date.now()}-2`, type: 'BROADCAST_SENT', at: createdAt },
+        ...(createdOffers.length > 0
+          ? [{ id: `ev-${Date.now()}-2`, type: 'BROADCAST_SENT', at: createdAt }]
+          : []),
       ],
       delivery: null,
     };
+
     demoRequests = [newReq, ...demoRequests];
-    demoOffers = [
-      {
-        id: offerId,
+    const alertedOffers: DemoOffer[] = createdOffers
+      .filter((o) => o.status === 'ALERTED')
+      .map((o) => ({
+        id: o.id,
         requestId: id,
-        sellerId: 'seller-butibori-factory',
-        distanceKm: 16.4,
-        etaMinutes: 48,
+        sellerId: o.sellerId,
+        distanceKm: o.distanceKm,
+        etaMinutes: o.etaMinutes,
         status: 'ALERTED',
+        wave: 1,
         request: {
           buyerFactory: newReq.buyerFactory,
           buyerArea: newReq.buyerArea,
           partText: newReq.partText,
           qty: newReq.qty,
           urgency: newReq.urgency,
+          afterHoursMode: afterHours,
         },
-      },
-      ...demoOffers,
-    ];
+      }));
+    demoOffers = [...alertedOffers, ...demoOffers];
     return newReq as T;
   }
 
   if (path.startsWith('/offers/') && path.endsWith('/respond') && method === 'POST') {
+    requireDemoRole('SELLER');
     const offerId = path.split('/')[2];
-    const nextStatus = body.response === 'ACCEPT' ? 'ACCEPTED' : body.response === 'DECLINE' ? 'DECLINED' : 'CALL_REQUESTED';
-    demoOffers = demoOffers.map((o) => (o.id === offerId ? { ...o, status: nextStatus } : o));
-    if (nextStatus === 'ACCEPTED') {
-      const targetOffer = demoOffers.find((o) => o.id === offerId);
-      if (targetOffer) {
-        demoRequests = demoRequests.map((r) =>
-          r.id === targetOffer.requestId
-            ? {
-                ...r,
-                status: 'CONFIRMED',
-                chosenOfferId: offerId,
-                confirmedAt: new Date().toISOString(),
-                offers: r.offers.map((of) => (of.id === offerId ? { ...of, status: 'ACCEPTED' } : of)),
-              }
-            : r,
-        );
+    const targetOffer = demoOffers.find((o) => o.id === offerId);
+    if (targetOffer && !isDemoSim && targetOffer.sellerId !== currentUser?.sellerId) {
+      throw new Error('You can only respond to offers sent to your store');
+    }
+    const nextStatus =
+      body.response === 'ACCEPT' ? 'ACCEPTED' : body.response === 'DECLINE' ? 'DECLINED' : 'CALL_ME';
+
+    if (nextStatus === 'ACCEPTED' && targetOffer) {
+      const parentReq = demoRequests.find((r) => r.id === targetOffer.requestId);
+      if (parentReq?.chosenOfferId) {
+        throw new Error('Request already fulfilled by another seller');
       }
+      demoOffers = demoOffers.map((o) =>
+        o.id === offerId
+          ? { ...o, status: 'ACCEPTED' }
+          : o.requestId === targetOffer.requestId && o.status === 'ALERTED'
+            ? { ...o, status: 'EXPIRED' }
+            : o,
+      );
+      demoRequests = demoRequests.map((r) =>
+        r.id === targetOffer.requestId
+          ? {
+              ...r,
+              status: 'CONFIRMED',
+              chosenOfferId: offerId,
+              confirmedAt: new Date().toISOString(),
+              offers: r.offers.map((of) =>
+                of.id === offerId
+                  ? { ...of, status: 'ACCEPTED' }
+                  : of.status === 'ALERTED'
+                    ? { ...of, status: 'EXPIRED' }
+                    : of,
+              ),
+            }
+          : r,
+      );
+    } else if (targetOffer) {
+      demoOffers = demoOffers.map((o) => (o.id === offerId ? { ...o, status: nextStatus } : o));
+      demoRequests = demoRequests.map((r) =>
+        r.id === targetOffer.requestId
+          ? {
+              ...r,
+              offers: r.offers.map((of) => (of.id === offerId ? { ...of, status: nextStatus } : of)),
+            }
+          : r,
+      );
     }
     return { ok: true, status: nextStatus } as T;
   }
 
   if (path === '/requests' && method === 'GET') {
-    return demoRequests as T;
+    requireDemoRole('BUYER');
+    if (isDemoSim) return demoRequests as T;
+    return demoRequests.filter((r) => !r.buyerSellerId || r.buyerSellerId === currentUser?.id) as T;
   }
 
   if (path.startsWith('/requests/') && path.endsWith('/night-escalate') && method === 'POST') {
+    requireDemoRole('BUYER');
     const id = path.split('/')[2];
     const gatePassCode = `GATE-${String(1000 + (Date.now() % 9000))}`;
     demoRequests = demoRequests.map((r) => {
@@ -713,17 +938,33 @@ export async function handleLocalDemoApi<T>(path: string, init?: RequestInit): P
   }
 
   if (path.startsWith('/requests/') && path.endsWith('/restart') && method === 'POST') {
+    requireDemoRole('BUYER');
     const id = path.split('/')[2];
-    demoRequests = demoRequests.map((r) => (r.id === id ? { ...r, status: 'LINE_RESTARTED', restartedAt: new Date().toISOString() } : r));
+    demoRequests = demoRequests.map((r) =>
+      r.id === id ? { ...r, status: 'LINE_RESTARTED', restartedAt: new Date().toISOString() } : r,
+    );
     return { ok: true } as T;
   }
 
   if (path.startsWith('/requests/') && method === 'GET') {
+    requireDemoRole('BUYER');
     const id = path.split('/')[2];
-    return (demoRequests.find((r) => r.id === id) || demoRequests[0]) as T;
+    const found = demoRequests.find((r) => r.id === id);
+    if (found) {
+      if (!isDemoSim && found.buyerSellerId && found.buyerSellerId !== currentUser?.id) {
+        throw new Error('You can only view your own requests');
+      }
+      return found as T;
+    }
+    const own = isDemoSim
+      ? demoRequests[0]
+      : demoRequests.find((r) => !r.buyerSellerId || r.buyerSellerId === currentUser?.id);
+    if (!own) throw new Error('Request not found');
+    return own as T;
   }
 
   if (path === '/deliveries/dispatch' && method === 'POST') {
+    requireDemoRole('BUYER');
     const id = body.requestId;
     demoRequests = demoRequests.map((r) =>
       r.id === id

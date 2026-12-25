@@ -151,6 +151,51 @@ export function Track() {
         </div>
       </HardCard>
 
+      {/* Alerted Top Suppliers during Broadcast */}
+      {req.status === 'BROADCAST' && req.offers && req.offers.length > 0 && (
+        <HardCard tone="surface" noHover>
+          <MonoLabel className="mb-3">
+            BROADCASTED TO TOP {req.offers.filter((o) => o.status !== 'PENDING').length || Math.min(3, req.offers.length)} SUPPLIERS (FIRST TO ACCEPT WINS)
+          </MonoLabel>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            {req.offers
+              .filter((o) => o.status !== 'PENDING')
+              .map((o) => {
+                const s = (o as unknown as {
+                  seller?: { name?: string; area?: string; type?: string; privateMode?: boolean };
+                }).seller;
+                const displayName =
+                  o.sellerName ||
+                  (s?.privateMode
+                    ? `${s.type === 'FACTORY' ? 'Factory' : s.type === 'DEALER' ? 'Dealer' : 'Repair shop'} in ${s.area}`
+                    : s?.name) ||
+                  `Supplier #${o.rank}`;
+                return (
+                  <div
+                    key={o.id}
+                    className="p-3.5 rounded-2xl bg-sand border border-line flex flex-col justify-between gap-2"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[10px] font-bold uppercase text-cobalt">
+                          RANK #{o.rank} · WAVE {o.wave}
+                        </span>
+                        <StatChip checked={o.status === 'ACCEPTED'} live={o.status === 'ALERTED'}>
+                          {o.status}
+                        </StatChip>
+                      </div>
+                      <div className="font-display font-bold text-base mt-1.5">{displayName}</div>
+                    </div>
+                    <div className="font-mono text-[11px] text-muted">
+                      {o.distanceKm} km · ~{o.etaMinutes} min ETA
+                    </div>
+                  </div>
+                );
+              })}
+          </div>
+        </HardCard>
+      )}
+
       {/* Twist S1: Stores In-Charge Asleep Escalation */}
       {req.status === 'BROADCAST' && (
         <HardCard tone="pink" noHover>

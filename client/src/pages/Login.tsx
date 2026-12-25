@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Eye, EyeOff, Factory, LogIn, Store, UserPlus } from 'lucide-react';
 import { useAuthStore } from '../store/auth';
@@ -12,6 +13,7 @@ type AuthMode = 'login' | 'register';
 
 export function Login() {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const { login, register, loading } = useAuthStore();
 
   const [mode, setMode] = useState<AuthMode>('login');
@@ -28,20 +30,22 @@ export function Login() {
     setError(null);
 
     try {
+      let signedInUser;
       if (mode === 'login') {
-        const user = await login(email.trim(), password);
-        toast.success(`Welcome back, ${user.name}!`);
+        signedInUser = await login(email.trim(), password);
+        toast.success(`Welcome back, ${signedInUser.name}!`);
       } else {
-        const user = await register({
+        signedInUser = await register({
           name: name.trim(),
           email: email.trim(),
           password,
           company: company.trim() || undefined,
           role,
         });
-        toast.success(`Account created for ${user.name}`);
+        toast.success(`Account created for ${signedInUser.name}`);
       }
-      navigate('/');
+      qc.clear();
+      navigate(signedInUser.role === 'SELLER' ? '/seller' : '/new-request');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Authentication failed';
       setError(msg);

@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Toaster } from 'sonner';
 import { AppShell } from './components/layout/AppShell';
@@ -14,8 +14,32 @@ import { Scale } from './pages/Scale';
 import { Styleguide } from './pages/Styleguide';
 import { Login } from './pages/Login';
 import { useAuthStore } from './store/auth';
+import { useUiStore } from './store/ui';
 
 const queryClient = new QueryClient();
+
+function RequireRole({ role, children }: { role: 'BUYER' | 'SELLER'; children: React.ReactElement }) {
+  const { user, hydrated } = useAuthStore();
+  const demoRunning = useUiStore((s) => s.demoRunning);
+
+  if (demoRunning) {
+    return children;
+  }
+
+  if (!hydrated) {
+    return <div className="p-8 font-mono text-xs text-muted">Checking access...</div>;
+  }
+
+  if (!user) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (user.role !== role) {
+    return <Navigate to={user.role === 'SELLER' ? '/seller' : '/new-request'} replace />;
+  }
+
+  return children;
+}
 
 export function App() {
   const hydrate = useAuthStore((s) => s.hydrate);
@@ -35,12 +59,54 @@ export function App() {
               <AppShell>
                 <Routes>
                   <Route path="/" element={<Home />} />
-                  <Route path="/new-request" element={<NewRequest />} />
-                  <Route path="/results" element={<Results />} />
-                  <Route path="/track" element={<Track />} />
-                  <Route path="/track/:id" element={<Track />} />
-                  <Route path="/seller" element={<SellerDashboard />} />
-                  <Route path="/inventory" element={<Inventory />} />
+                  <Route
+                    path="/new-request"
+                    element={
+                      <RequireRole role="BUYER">
+                        <NewRequest />
+                      </RequireRole>
+                    }
+                  />
+                  <Route
+                    path="/results"
+                    element={
+                      <RequireRole role="BUYER">
+                        <Results />
+                      </RequireRole>
+                    }
+                  />
+                  <Route
+                    path="/track"
+                    element={
+                      <RequireRole role="BUYER">
+                        <Track />
+                      </RequireRole>
+                    }
+                  />
+                  <Route
+                    path="/track/:id"
+                    element={
+                      <RequireRole role="BUYER">
+                        <Track />
+                      </RequireRole>
+                    }
+                  />
+                  <Route
+                    path="/seller"
+                    element={
+                      <RequireRole role="SELLER">
+                        <SellerDashboard />
+                      </RequireRole>
+                    }
+                  />
+                  <Route
+                    path="/inventory"
+                    element={
+                      <RequireRole role="SELLER">
+                        <Inventory />
+                      </RequireRole>
+                    }
+                  />
                   <Route path="/impact" element={<Impact />} />
                   <Route path="/scale" element={<Scale />} />
                   <Route path="/styleguide" element={<Styleguide />} />

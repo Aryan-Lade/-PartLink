@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { prisma } from '../db';
+import { requireRole, type AuthenticatedRequest } from '../middleware/auth';
 
 export const sellersRouter = Router();
 
@@ -12,10 +13,14 @@ sellersRouter.get('/', async (_req, res, next) => {
   }
 });
 
-sellersRouter.get('/:id/offers', async (req, res, next) => {
+sellersRouter.get('/:id/offers', requireRole('SELLER'), async (req: AuthenticatedRequest, res, next) => {
   try {
+    if (req.params.id !== req.user!.sellerId) {
+      res.status(403).json({ error: 'You can only view offers for your own seller account' });
+      return;
+    }
     const offers = await prisma.requestOffer.findMany({
-      where: { sellerId: req.params.id, status: { in: ['ALERTED', 'ACCEPTED', 'CALL_ME'] } },
+      where: { sellerId: req.user!.sellerId, status: { in: ['ALERTED', 'ACCEPTED', 'CALL_ME'] } },
       include: { request: true },
       orderBy: { alertedAt: 'desc' },
     });

@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { AlertTriangle, Clock, Lock, MapPin, MoonStar, Phone, RefreshCw, ShieldCheck } from 'lucide-react';
 import type { PartRequestDTO, SearchResponseDTO, SearchResultDTO } from '@partlink/shared';
 import { apiFetch } from '../lib/api';
+import { useAuthStore } from '../store/auth';
 import { useUiStore } from '../store/ui';
 import { HardCard } from '../components/brand/HardCard';
 import { MonoLabel } from '../components/brand/MonoLabel';
@@ -16,6 +17,7 @@ import { Sticker } from '../components/brand/Sticker';
 export function Results() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const user = useAuthStore((s) => s.user);
   const { afterHoursMode: storeAfterHours } = useUiStore();
   const [radarDone, setRadarDone] = useState(false);
   const [broadcasting, setBroadcasting] = useState(false);
@@ -38,6 +40,7 @@ export function Results() {
     urgency: params.get('urgency') || 'LINE_DOWN',
     lat: Number(params.get('lat') || 21.099),
     lng: Number(params.get('lng') || 78.981),
+    excludeSellerId: user?.sellerId ?? undefined,
     afterHoursMode,
   };
 
@@ -96,14 +99,16 @@ export function Results() {
     tab === 'ALL' ? allResults : allResults.filter((r) => r.sellerType === tab);
   const openCount = filtered.filter((r) => r.openStatus !== 'CLOSED').length;
 
+  const waveCount = body.urgency === 'LINE_DOWN' ? 3 : 2;
+
   const handleBroadcastTop3 = async () => {
     setBroadcasting(true);
     try {
       const created = await apiFetch<PartRequestDTO>('/requests', {
         method: 'POST',
         body: JSON.stringify({
-          buyerName: params.get('buyerName') || 'Rajesh Sharma',
-          buyerFactory: params.get('buyerFactory') || 'Sharma Auto Components',
+          buyerName: params.get('buyerName') || user?.name || 'Rajesh Sharma',
+          buyerFactory: params.get('buyerFactory') || user?.company || 'Sharma Auto Components',
           buyerPhone: params.get('buyerPhone') || '9823011001',
           buyerArea: params.get('area') || 'HINGNA',
           buyerLat: body.lat,
@@ -114,14 +119,15 @@ export function Results() {
           qty: body.qty,
           urgency: body.urgency,
           downtimeCostPerHour: Number(params.get('downtimeCost') || 7800),
+          excludeSellerId: user?.sellerId ?? undefined,
           autoBroadcast: true,
           afterHoursMode,
         }),
       });
       toast.success(
         afterHoursMode
-          ? 'Broadcasted to top 24×7 Night-Shift plants (closed dealers skipped)!'
-          : 'Broadcasted to top 3 suppliers!',
+          ? `Broadcasted to top ${waveCount} 24×7 Night-Shift plants (closed dealers skipped)!`
+          : `Broadcasted to top ${waveCount} suppliers!`,
       );
       navigate(`/track/${created.id}`);
     } catch (e) {
@@ -305,8 +311,8 @@ export function Results() {
             {broadcasting
               ? 'Broadcasting...'
               : afterHoursMode
-                ? 'Broadcast to 24×7 Night-Shift Top 3'
-                : 'Request top 3 now'}
+                ? `Broadcast to 24×7 Night-Shift Top ${waveCount}`
+                : `Request top ${waveCount} now`}
           </PillButton>
         </div>
       )}
